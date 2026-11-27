@@ -34,7 +34,7 @@ func TestOfferBoundaries(t *testing.T) {
 		unknown  bool
 		reason   string
 	}{
-		{"upper boundary", 310, 0, false, "player-1", 210, false, ""}, {"lower boundary", 110, 0, false, "player-1", 210, false, ""}, {"above", 311, 0, false, "player-1", 210, false, "ODDS_CHANGED"}, {"below", 109, 0, false, "player-1", 210, false, "ODDS_CHANGED"}, {"expired", 210, time.Minute, false, "player-1", 210, false, "OFFER_EXPIRED"}, {"closed", 210, 0, true, "player-1", 210, false, "MARKET_CLOSED"}, {"player", 210, 0, false, "other", 210, false, "OFFER_MISMATCH"}, {"odds", 210, 0, false, "player-1", 211, false, "OFFER_MISMATCH"}, {"unknown", 210, 0, false, "player-1", 210, true, "OFFER_UNAVAILABLE"},
+		{"upper boundary", 260, 0, false, "player-1", 210, false, ""}, {"lower boundary", 160, 0, false, "player-1", 210, false, ""}, {"above", 261, 0, false, "player-1", 210, false, "ODDS_CHANGED"}, {"below", 159, 0, false, "player-1", 210, false, "ODDS_CHANGED"}, {"expired", 210, time.Minute, false, "player-1", 210, false, "OFFER_EXPIRED"}, {"closed", 210, 0, true, "player-1", 210, false, "MARKET_CLOSED"}, {"player", 210, 0, false, "other", 210, false, "OFFER_MISMATCH"}, {"odds", 210, 0, false, "player-1", 211, false, "OFFER_MISMATCH"}, {"unknown", 210, 0, false, "player-1", 210, true, "OFFER_UNAVAILABLE"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

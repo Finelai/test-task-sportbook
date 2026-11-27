@@ -3,7 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 import SportsbookPage from "./SportsbookPage.vue";
 
 const post = vi.hoisted(() => vi.fn());
-vi.mock("@/shared/api/http", () => ({ api: { POST: post } }));
+vi.mock("@/shared/api/http", () => ({
+  api: {
+    POST: post,
+    GET: vi
+      .fn()
+      .mockResolvedValue({ data: { available: "0.00", reserved: "0.00" } }),
+  },
+}));
 
 class Source {
   static instance: Source;
@@ -36,9 +43,17 @@ describe("sportsbook page", () => {
     await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain("A");
     expect(wrapper.text()).toContain("Линия обновляется");
+    expect(wrapper.find(".bg-green-600").exists()).toBe(true);
+    Source.instance.listeners.get("snapshot")?.(
+      new MessageEvent("snapshot", { data: "bad" }),
+    );
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find(".bg-red-600").exists()).toBe(true);
+    expect(wrapper.text()).toContain("Ошибка обновления линии");
     Source.instance.onerror?.();
     await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain("Переподключение");
+    expect(wrapper.find(".bg-red-600").exists()).toBe(true);
     expect(wrapper.text()).toContain("A");
     wrapper.unmount();
   });

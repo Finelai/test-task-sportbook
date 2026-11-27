@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Match } from "@/shared/api/types";
 
-defineProps<{ matches: Match[] }>();
+defineProps<{ matches: Match[]; disabled?: boolean }>();
 defineEmits<{
   select: [matchId: string, outcome: Match["quotes"][number]["outcome"]];
 }>();
@@ -68,7 +68,7 @@ const columns = {
             v-for="quote in match.quotes"
             :key="quote.outcome"
             type="button"
-            :disabled="!match.open"
+            :disabled="!match.open || disabled"
             :class="columns[quote.outcome]"
             :aria-label="`${match.homeTeam} — ${match.awayTeam}, ${labels[quote.outcome]}, коэффициент ${quote.odds}`"
             class="rounded-lg border border-slate-200 px-3 py-2 text-sm hover:border-blue-500 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50"

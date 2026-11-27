@@ -162,10 +162,10 @@ func TestUserOfferedPricePreserved(t *testing.T) {
 	if o["odds"] != "2.10" {
 		t.Fatalf("offer: %v", o)
 	}
-	testLinePrice(t, s, 3.10, 2/(1.05-1/3.10))
+	testLinePrice(t, s, 2.60, 2/(1.05-1/2.60))
 	m := userLine(t, s)
 	quotes := m["quotes"].([]any)
-	if quotes[0].(map[string]any)["odds"] != "3.10" {
+	if quotes[0].(map[string]any)["odds"] != "2.60" {
 		t.Fatalf("new price %v", quotes)
 	}
 	id := userSubmit(t, s, o, "3.00", "bet")

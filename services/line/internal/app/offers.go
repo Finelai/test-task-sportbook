@@ -75,7 +75,7 @@ func (s *Service) issueOffer(ctx context.Context, player, matchID, outcome strin
 			if diff < 0 {
 				diff = -diff
 			}
-			if now.Before(old.ExpiresAt) && diff <= 100 && st.UsedOffers[id] == "" {
+			if now.Before(old.ExpiresAt) && diff <= s.config.MaxOddsDifferenceHundredths && st.UsedOffers[id] == "" {
 				result = old
 				return nil
 			}
@@ -84,7 +84,7 @@ func (s *Service) issueOffer(ctx context.Context, player, matchID, outcome strin
 		if err != nil {
 			return err
 		}
-		result = Offer{ID: id.String(), PlayerID: player, MatchID: matchID, Outcome: outcome, OddsHundredths: odds, ExpiresAt: now.UTC().Add(time.Minute)}
+		result = Offer{ID: id.String(), PlayerID: player, MatchID: matchID, Outcome: outcome, OddsHundredths: odds, ExpiresAt: now.UTC().Add(s.config.OfferTTL)}
 		st.Offers[result.ID] = result
 		st.ActiveOffers[key] = result.ID
 		return nil

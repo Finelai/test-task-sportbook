@@ -69,6 +69,7 @@ export function useLine() {
   const snapshot = ref<LineSnapshot | null>(null);
   const connection = ref<Connection>("loading");
   const error = ref<string | null>(null);
+  const updates = ref(0);
   let currentSnapshot = false;
   const source = new EventSource("/api/v1/line/events");
 
@@ -82,6 +83,7 @@ export function useLine() {
     }
 
     snapshot.value = value;
+    updates.value++;
     currentSnapshot = true;
     connection.value = "connected";
     error.value = null;
@@ -108,6 +110,7 @@ export function useLine() {
       match.matchId === value.match.matchId ? value.match : match,
     );
     snapshot.value = { version: value.version, matches };
+    updates.value++;
     error.value = null;
   });
 
@@ -118,5 +121,5 @@ export function useLine() {
 
   onUnmounted(() => source.close());
 
-  return { snapshot, connection, error };
+  return { snapshot, connection, error, updates };
 }

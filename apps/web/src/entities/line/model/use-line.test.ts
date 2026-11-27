@@ -65,6 +65,7 @@ describe("live line", () => {
     });
     await nextTick();
     expect(state.connection.value).toBe("connected");
+    expect(state.updates.value).toBe(2);
     expect(state.snapshot.value?.matches[0]?.homeTeam).toBe("new");
     source.emit("match_updated", { version: 3, match });
     expect(state.snapshot.value?.version).toBe(4);
