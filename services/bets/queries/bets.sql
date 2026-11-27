@@ -9,6 +9,11 @@ RETURNING id, status, reason, offer_id, amount, odds;
 SELECT id, status, reason, amount, odds
 FROM bets WHERE id = $1 AND player_id = 'player-1';
 
+-- name: ListBets :many
+SELECT id, status, reason, amount, odds, match_id, outcome
+FROM bets WHERE player_id = 'player-1' AND id > sqlc.arg(cursor)
+ORDER BY id LIMIT sqlc.arg(page_size);
+
 -- name: ClaimBet :one
 WITH candidate AS (
     SELECT id FROM bets

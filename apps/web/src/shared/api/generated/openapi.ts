@@ -72,7 +72,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /**
+     * Получить список ставок
+     * @description Ставки текущего игрока в порядке возрастания betId. Cursor — betId последней записи предыдущей страницы.
+     */
+    get: operations["listBets"];
     put?: never;
     /**
      * Создать ставку
@@ -171,6 +175,46 @@ export interface components {
     Bet:
       | components["schemas"]["ActiveBet"]
       | components["schemas"]["RejectedBet"];
+    BetList: {
+      items: components["schemas"]["BetListItem"][];
+      /** Format: uuid */
+      nextCursor: string | null;
+    };
+    BetListItem:
+      | components["schemas"]["ActiveBetListItem"]
+      | components["schemas"]["RejectedBetListItem"];
+    ActiveBetListItem: {
+      betId: string;
+      /** @enum {string} */
+      status: "pending" | "accepted";
+      /** @example 3.00 */
+      amount: string;
+      /** @example 2.10 */
+      odds: string;
+      matchId: string | null;
+      /** @enum {string|null} */
+      outcome: "HOME" | "DRAW" | "AWAY" | null;
+    };
+    RejectedBetListItem: {
+      betId: string;
+      /** @enum {string} */
+      status: "rejected";
+      /** @example 3.00 */
+      amount: string;
+      /** @example 2.10 */
+      odds: string;
+      matchId: string | null;
+      /** @enum {string|null} */
+      outcome: "HOME" | "DRAW" | "AWAY" | null;
+      /** @enum {string} */
+      reason:
+        | "offer_expired"
+        | "odds_changed"
+        | "offer_unavailable"
+        | "offer_mismatch"
+        | "market_closed"
+        | "insufficient_funds";
+    };
     ActiveBet: {
       /** @example bet-1 */
       betId: string;
@@ -421,6 +465,47 @@ export interface operations {
            *       "message": "Line is temporarily unavailable"
            *     }
            */
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  listBets: {
+    parameters: {
+      query?: {
+        limit?: number;
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Страница ставок */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BetList"];
+        };
+      };
+      /** @description Некорректные параметры */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+      /** @description Сервис временно недоступен */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
           "application/json": components["schemas"]["Error"];
         };
       };

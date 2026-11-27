@@ -89,3 +89,15 @@ func (s *Store) Get(ctx context.Context, id string) (httpapi.Bet, error) {
 	}
 	return httpapi.Bet{ID: row.ID, Status: row.Status, Reason: row.Reason, Amount: row.Amount, Odds: row.Odds}, nil
 }
+
+func (s *Store) List(ctx context.Context, cursor string, limit int32) ([]httpapi.Bet, error) {
+	rows, err := s.queries.ListBets(ctx, db.ListBetsParams{Cursor: cursor, PageSize: limit})
+	if err != nil {
+		return nil, err
+	}
+	bets := make([]httpapi.Bet, 0, len(rows))
+	for _, row := range rows {
+		bets = append(bets, httpapi.Bet{ID: row.ID, Status: row.Status, Reason: row.Reason, Amount: row.Amount, Odds: row.Odds, MatchID: row.MatchID, Outcome: row.Outcome})
+	}
+	return bets, nil
+}

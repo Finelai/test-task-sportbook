@@ -90,3 +90,108 @@ func TestGetBet(t *testing.T) {
 		t.Fatalf("unavailable status=%d body=%v", code, body)
 	}
 }
+
+func TestListBets(t *testing.T) {
+	ctx := context.Background()
+	c, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{ContainerRequest: testcontainers.ContainerRequest{Image: "postgres:17.7-alpine", Env: map[string]string{"POSTGRES_PASSWORD": "test", "POSTGRES_DB": "bets"}, ExposedPorts: []string{"5432/tcp"}, WaitingFor: wait.ForLog("database system is ready to accept connections").WithOccurrence(2).WithStartupTimeout(time.Minute)}, Started: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Terminate(ctx) })
+	host, err := c.Host(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, err := c.MappedPort(ctx, "5432")
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := "postgres://postgres:test@" + host + ":" + port.Port() + "/bets?sslmode=disable"
+	store, err := postgres.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err = store.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	db, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close(ctx) }()
+	handler := httpapi.New(store)
+	get := func(query string) (int, map[string]any) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/bets"+query, nil))
+		var body map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatalf("status %d: %q: %v", w.Code, w.Body.String(), err)
+		}
+		return w.Code, body
+	}
+	code, empty := get("")
+	if code != 200 || len(empty["items"].([]any)) != 0 || empty["nextCursor"] != nil {
+		t.Fatalf("empty: %d %v", code, empty)
+	}
+	ids := []string{"00000000-0000-0000-0000-000000000001", "00000000-0000-0000-0000-000000000002", "00000000-0000-0000-0000-000000000003"}
+	for i, id := range ids {
+		status := "pending"
+		reason := ""
+		match := ""
+		outcome := ""
+		if i == 1 {
+			status = "accepted"
+			match = "match-1"
+			outcome = "HOME"
+		}
+		if i == 2 {
+			status = "rejected"
+			reason = "insufficient_funds"
+		}
+		_, err = db.Exec(ctx, `INSERT INTO bets(id,player_id,idempotency_key,offer_id,amount,odds,status,reason,match_id,outcome) VALUES($1,'player-1',$1,'offer',300,210,$2,$3,$4,$5)`, id, status, reason, match, outcome)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = db.Exec(ctx, `INSERT INTO bets(id,player_id,idempotency_key,offer_id,amount,odds) VALUES('00000000-0000-0000-0000-000000000004','other-player','other','offer',100,200)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, first := get("?limit=2")
+	if code != 200 {
+		t.Fatalf("first: %d %v", code, first)
+	}
+	items := first["items"].([]any)
+	if len(items) != 2 || first["nextCursor"] != ids[1] {
+		t.Fatalf("first: %v", first)
+	}
+	a := items[0].(map[string]any)
+	b := items[1].(map[string]any)
+	if a["betId"] != ids[0] || a["matchId"] != nil || a["outcome"] != nil || a["amount"] != "3.00" || b["betId"] != ids[1] || b["matchId"] != "match-1" || b["outcome"] != "HOME" {
+		t.Fatalf("items: %v", items)
+	}
+	code, second := get("?limit=2&cursor=" + ids[1])
+	if code != 200 || len(second["items"].([]any)) != 1 || second["nextCursor"] != nil {
+		t.Fatalf("second: %d %v", code, second)
+	}
+	rejected := second["items"].([]any)[0].(map[string]any)
+	if rejected["betId"] != ids[2] || rejected["reason"] != "insufficient_funds" {
+		t.Fatalf("rejected: %v", rejected)
+	}
+	for _, q := range []string{"?limit=0", "?limit=51", "?limit=x", "?limit=", "?cursor=bad", "?cursor=", "?limit=1&limit=2", "?cursor=" + ids[0] + "&cursor=" + ids[1]} {
+		if code, body := get(q); code != 400 {
+			t.Errorf("%s: %d %v", q, code, body)
+		}
+	}
+	for _, q := range []string{"?limit=1", "?limit=50"} {
+		if code, body := get(q); code != 200 {
+			t.Errorf("%s: %d %v", q, code, body)
+		}
+	}
+	store.Close()
+	if code, body := get(""); code != 503 {
+		t.Fatalf("unavailable: %d %v", code, body)
+	}
+}

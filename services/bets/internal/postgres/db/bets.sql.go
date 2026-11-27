@@ -94,6 +94,55 @@ func (q *Queries) GetBet(ctx context.Context, id string) (GetBetRow, error) {
 	return i, err
 }
 
+const listBets = `-- name: ListBets :many
+SELECT id, status, reason, amount, odds, match_id, outcome
+FROM bets WHERE player_id = 'player-1' AND id > $1
+ORDER BY id LIMIT $2
+`
+
+type ListBetsParams struct {
+	Cursor   string
+	PageSize int32
+}
+
+type ListBetsRow struct {
+	ID      string
+	Status  string
+	Reason  string
+	Amount  int64
+	Odds    int64
+	MatchID string
+	Outcome string
+}
+
+func (q *Queries) ListBets(ctx context.Context, arg ListBetsParams) ([]ListBetsRow, error) {
+	rows, err := q.db.Query(ctx, listBets, arg.Cursor, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBetsRow
+	for rows.Next() {
+		var i ListBetsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.Reason,
+			&i.Amount,
+			&i.Odds,
+			&i.MatchID,
+			&i.Outcome,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const retryBet = `-- name: RetryBet :execrows
 UPDATE bets SET attempts = attempts + 1,
     next_attempt_at = now() + $1::bigint * interval '1 microsecond',

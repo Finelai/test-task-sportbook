@@ -105,6 +105,35 @@ paths:
               schema: {$ref: '#/components/schemas/Error'}
               example: {code: unavailable, message: Line is temporarily unavailable}
   /api/v1/bets:
+    get:
+      summary: Получить список ставок
+      description: Ставки текущего игрока в порядке возрастания betId. Cursor — betId последней записи предыдущей страницы.
+      operationId: listBets
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+        - name: cursor
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Страница ставок
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BetList'}
+        '400':
+          description: Некорректные параметры
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
     post:
       summary: Создать ставку
       description: |
@@ -270,6 +299,41 @@ components:
       oneOf:
         - $ref: '#/components/schemas/ActiveBet'
         - $ref: '#/components/schemas/RejectedBet'
+    BetList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/BetListItem'}
+        nextCursor: {type: string, nullable: true, format: uuid}
+    BetListItem:
+      oneOf:
+        - $ref: '#/components/schemas/ActiveBetListItem'
+        - $ref: '#/components/schemas/RejectedBetListItem'
+    ActiveBetListItem:
+      type: object
+      required: [betId, status, amount, odds, matchId, outcome]
+      properties:
+        betId: {type: string}
+        status: {type: string, enum: [pending, accepted]}
+        amount: {type: string, example: '3.00'}
+        odds: {type: string, example: '2.10'}
+        matchId: {type: string, nullable: true}
+        outcome: {type: string, nullable: true, enum: [HOME, DRAW, AWAY, null]}
+    RejectedBetListItem:
+      type: object
+      required: [betId, status, amount, odds, matchId, outcome, reason]
+      properties:
+        betId: {type: string}
+        status: {type: string, enum: [rejected]}
+        amount: {type: string, example: '3.00'}
+        odds: {type: string, example: '2.10'}
+        matchId: {type: string, nullable: true}
+        outcome: {type: string, nullable: true, enum: [HOME, DRAW, AWAY, null]}
+        reason:
+          type: string
+          enum: [offer_expired, odds_changed, offer_unavailable, offer_mismatch, market_closed, insufficient_funds]
     ActiveBet:
       type: object
       required: [betId, status, amount, odds]
