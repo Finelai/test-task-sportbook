@@ -6,7 +6,10 @@ export function saveOperation<T>(name: string, operation: Operation<T>): void {
 
 export function loadOperation<T>(name: string): Operation<T> | null {
   const stored = sessionStorage.getItem(name);
-  if (stored === null) return null;
+  if (stored === null) {
+    return null;
+  }
+
   try {
     const value: unknown = JSON.parse(stored);
     if (
@@ -20,8 +23,10 @@ export function loadOperation<T>(name: string): Operation<T> | null {
       typeof value.body !== "object" ||
       value.body === null ||
       Array.isArray(value.body)
-    )
+    ) {
       return null;
+    }
+
     return value as Operation<T>;
   } catch {
     return null;
