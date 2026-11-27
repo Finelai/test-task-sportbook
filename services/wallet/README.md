@@ -75,3 +75,8 @@ docker run --rm --network container:wallet-manual-wallet-1 \
 ```
 
 Оба вызова Release возвращают `RELEASED`; баланс — `7.00` и `0.00`. Release для списанного `manual-bet-1` возвращает `ALREADY_CAPTURED`, а Capture для освобождённого `manual-bet-2` — `ALREADY_RELEASED`. Для отсутствующего или отклонённого резерва Release возвращает gRPC `NotFound`. По окончании можно остановить стенд командой `docker compose -p wallet-manual --profile wallet-check down`; том сохранится.
+
+`GET /api/v1/wallet/operations` возвращает зачисления и окончательные списания
+текущего игрока. Параметр `limit` принимает значения от 1 до 50 (по умолчанию
+20). Для следующей страницы передайте `nextCursor` в `cursor`. Операции
+упорядочены от новых к старым. Публичный ID и cursor — UUID; суммы передаются строками.

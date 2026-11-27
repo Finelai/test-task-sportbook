@@ -124,6 +124,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/wallet/operations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Получить историю операций кошелька
+     * @description Зачисления и окончательные списания текущего игрока, новые сначала.
+     */
+    get: operations["listWalletOperations"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/wallet/credits": {
     parameters: {
       query?: never;
@@ -156,6 +176,27 @@ export interface components {
       available: string;
       /** @example 0.00 */
       reserved: string;
+    };
+    WalletOperation: {
+      /**
+       * Format: uuid
+       * @description Идентификатор операции
+       */
+      id: string;
+      /** @enum {string} */
+      type: "credit" | "debit";
+      /** @example 10.00 */
+      amount: string;
+      /**
+       * Format: date-time
+       * @description Время операции в UTC
+       */
+      createdAt: string;
+    };
+    WalletOperations: {
+      items: components["schemas"]["WalletOperation"][];
+      /** Format: uuid */
+      nextCursor: string | null;
     };
     WalletBalance: {
       /** @example 0.00 */
@@ -711,6 +752,47 @@ export interface operations {
            *       "message": "Wallet is temporarily unavailable"
            *     }
            */
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  listWalletOperations: {
+    parameters: {
+      query?: {
+        limit?: number;
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Страница операций */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WalletOperations"];
+        };
+      };
+      /** @description Некорректные параметры */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+      /** @description Кошелёк временно недоступен */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
           "application/json": components["schemas"]["Error"];
         };
       };

@@ -79,7 +79,7 @@ func TestPublishedContracts(t *testing.T) {
 	expected := []struct{ path, method string }{
 		{"/api/v1/line", "get"}, {"/api/v1/line/events", "get"}, {"/api/v1/line/offers", "post"},
 		{"/api/v1/bets", "post"}, {"/api/v1/bets", "get"}, {"/api/v1/bets/{betId}", "get"},
-		{"/api/v1/wallet", "get"}, {"/api/v1/wallet/credits", "post"},
+		{"/api/v1/wallet", "get"}, {"/api/v1/wallet/operations", "get"}, {"/api/v1/wallet/credits", "post"},
 	}
 	operationCount := 0
 	for _, operations := range doc.Paths {
