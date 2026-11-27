@@ -44,14 +44,26 @@ type Store interface {
 	Change(context.Context, func(*State) error) error
 	Read(context.Context) (State, error)
 }
+type Config struct {
+	MaxOddsDifferenceHundredths int64
+	OfferTTL                    time.Duration
+}
+
+func DefaultConfig() Config { return Config{MaxOddsDifferenceHundredths: 50, OfferTTL: time.Minute} }
+
 type Service struct {
+	config      Config
 	store       Store
 	mu          sync.Mutex
 	subscribers map[*Subscription]struct{}
 }
 
 func New(store Store) *Service {
-	return &Service{store: store, subscribers: make(map[*Subscription]struct{})}
+	return NewWithConfig(store, DefaultConfig())
+}
+
+func NewWithConfig(store Store, config Config) *Service {
+	return &Service{store: store, config: config, subscribers: make(map[*Subscription]struct{})}
 }
 
 var teams = [8][2]string{{"Arsenal", "Chelsea"}, {"Liverpool", "Everton"}, {"Barcelona", "Valencia"}, {"Real Madrid", "Sevilla"}, {"Bayern", "Dortmund"}, {"Milan", "Inter"}, {"Ajax", "PSV"}, {"Porto", "Benfica"}}

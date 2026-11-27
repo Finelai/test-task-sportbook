@@ -61,6 +61,8 @@ services:
       dockerfile: services/line/Dockerfile
     environment:
       DATABASE_URL: postgres://line:${LINE_DB_PASSWORD:-line}@postgres:5432/line?sslmode=disable
+      LINE_MAX_ODDS_CHANGE: ${LINE_MAX_ODDS_CHANGE:-0.50}
+      LINE_OFFER_TTL: ${LINE_OFFER_TTL:-60s}
     depends_on:
       postgres:
         condition: service_healthy
@@ -129,6 +131,8 @@ services:
       dockerfile: services/line/Dockerfile
     environment:
       DATABASE_URL: postgres://line:${LINE_DB_PASSWORD:-line}@postgres:5432/line?sslmode=disable
+      LINE_MAX_ODDS_CHANGE: ${LINE_MAX_ODDS_CHANGE:-0.50}
+      LINE_OFFER_TTL: ${LINE_OFFER_TTL:-60s}
     depends_on:
       postgres:
         condition: service_healthy
