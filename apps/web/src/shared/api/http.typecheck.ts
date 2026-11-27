@@ -22,4 +22,5 @@ async function checkTypes() {
     body: { offerId: "offer" },
   });
 }
+
 void checkTypes;

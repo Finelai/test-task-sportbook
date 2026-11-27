@@ -17,7 +17,10 @@ const labels = { HOME: "П1", DRAW: "Х", AWAY: "П2" } as const;
           {{ match.homeTeam }} <span class="text-slate-400">—</span>
           {{ match.awayTeam }}
         </p>
-        <p v-if="!match.open" class="mt-1 text-sm text-slate-500">
+        <p
+          v-if="!match.open"
+          class="mt-1 text-sm text-slate-500"
+        >
           Рынок закрыт
         </p>
       </div>

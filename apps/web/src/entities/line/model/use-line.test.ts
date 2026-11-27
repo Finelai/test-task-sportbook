@@ -27,18 +27,22 @@ const match = {
   open: true,
   quotes: [{ outcome: "HOME", odds: "2.00" }],
 };
+
 function setup() {
   let state!: ReturnType<typeof useLine>;
   const wrapper = mount(
     defineComponent({
       setup() {
         state = useLine();
+
         return () => null;
       },
     }),
   );
+
   return { state, wrapper, source: FakeEventSource.current };
 }
+
 vi.stubGlobal("EventSource", FakeEventSource);
 afterEach(() => {
   vi.clearAllMocks();
