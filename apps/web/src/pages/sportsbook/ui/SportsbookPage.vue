@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LineList, useLine } from "../../../entities/line";
+import { LineList, useLine } from "@/entities/line";
 const { snapshot, connection, error } = useLine();
 </script>
 

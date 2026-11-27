@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SportsbookPage } from "../pages/sportsbook";
+import { SportsbookPage } from "@/pages/sportsbook";
 </script>
 
 <template>
