@@ -10,6 +10,8 @@ export const fsdRule = {
       upward: "Import from a lower FSD layer.",
       sameLayer: "Import only within the same slice at this layer.",
       publicApi: "Import a slice through its root index.ts.",
+      relativeCrossSlice:
+        "Use the @/ alias for imports outside the current slice.",
     },
   },
   create(context) {
@@ -55,6 +57,12 @@ export const fsdRule = {
           (entry.length === 1 && !/^index(?:\.ts)?$/.test(entry[0])))
       ) {
         context.report({ node: source, messageId: "publicApi" });
+      } else if (
+        specifier.startsWith(".") &&
+        (fromLayer !== toLayer ||
+          (fromLayer === "shared" && fromSlice !== toSlice))
+      ) {
+        context.report({ node: source, messageId: "relativeCrossSlice" });
       }
     }
 

@@ -1,9 +1,5 @@
 import { onUnmounted, ref } from "vue";
-import type {
-  LineSnapshot,
-  Match,
-  MatchUpdated,
-} from "../../../shared/api/types";
+import type { LineSnapshot, Match, MatchUpdated } from "@/shared/api/types";
 
 type Connection = "loading" | "connected" | "reconnecting";
 

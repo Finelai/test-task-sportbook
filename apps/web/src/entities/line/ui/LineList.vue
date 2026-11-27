@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Match } from "../../../shared/api/types";
+import type { Match } from "@/shared/api/types";
 
 defineProps<{ matches: Match[] }>();
 const labels = { HOME: "П1", DRAW: "Х", AWAY: "П2" } as const;

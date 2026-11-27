@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import LineList from "./LineList.vue";
-import type { Match } from "../../../shared/api/types";
+import type { Match } from "@/shared/api/types";
 
 const matches: Match[] = Array.from({ length: 8 }, (_, i) => ({
   matchId: String(i),
