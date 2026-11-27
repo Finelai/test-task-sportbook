@@ -32,7 +32,9 @@ class Source {
 vi.stubGlobal("EventSource", Source);
 describe("sportsbook page", () => {
   it("shows loading, the snapshot and reconnecting while retaining matches", async () => {
-    const wrapper = mount(SportsbookPage);
+    const wrapper = mount(SportsbookPage, {
+      props: { refreshWallet: async () => {} },
+    });
     expect(wrapper.text()).toContain("Загрузка линии");
     Source.instance.emit("snapshot", {
       version: 1,
@@ -68,7 +70,9 @@ describe("sportsbook page", () => {
       },
       response: new Response(null, { status: 200 }),
     });
-    const wrapper = mount(SportsbookPage);
+    const wrapper = mount(SportsbookPage, {
+      props: { refreshWallet: async () => {} },
+    });
     const match = {
       matchId: "1",
       homeTeam: "A",
@@ -91,6 +95,7 @@ describe("sportsbook page", () => {
     await wrapper.vm.$nextTick();
     expect(wrapper.get("button").text()).toContain("3.11");
     expect(wrapper.get("aside").text()).toContain("2.10");
+    expect(wrapper.get("aside").find("form").exists()).toBe(true);
     expect(wrapper.get("aside").text()).toContain("A — B");
     expect(wrapper.get("aside").text()).toContain("Победа A");
     wrapper.unmount();

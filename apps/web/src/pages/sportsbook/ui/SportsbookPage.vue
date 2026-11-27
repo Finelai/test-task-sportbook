@@ -3,9 +3,7 @@ import { ref } from "vue";
 import type { Match } from "@/shared/api/types";
 import { LineList, useLine } from "@/entities/line";
 import { OfferPanel, useOffer } from "@/features/select-outcome";
-import { useWallet } from "@/entities/wallet";
 import { useBet } from "@/entities/bet";
-import { WalletPanel, useCredit } from "@/features/top-up-wallet";
 import { BetPanel } from "@/features/place-bet";
 const { snapshot, connection, error, updates } = useLine();
 const {
@@ -18,9 +16,8 @@ const {
   refresh,
 } = useOffer();
 const selectedMatch = ref<Match | null>(null);
-const wallet = useWallet();
-const credit = useCredit(wallet.refresh);
-const betting = useBet(wallet.refresh);
+const props = defineProps<{ refreshWallet: () => Promise<void> }>();
+const betting = useBet(props.refreshWallet);
 
 function refreshOffer() {
   if (!betting.blocked.value) {
@@ -98,17 +95,6 @@ function selectOutcome(
       :disabled="betting.blocked.value"
       @select="selectOutcome"
     />
-    <WalletPanel
-      :balance="wallet.balance.value"
-      :loading="wallet.loading.value"
-      :error="wallet.error.value"
-      :credit-error="credit.error.value"
-      :pending="credit.pending.value"
-      :busy="credit.busy.value"
-      :success="credit.success.value"
-      @submit="credit.submit"
-      @retry="credit.retry"
-    />
     <OfferPanel
       :offer="offer"
       :blocked="betting.blocked.value"
@@ -118,18 +104,20 @@ function selectOutcome(
       :error="offerError"
       :expired="expired"
       @refresh="refreshOffer"
-    />
-    <BetPanel
-      :offer="offer"
-      :expired="expired"
-      :bet="betting.bet.value"
-      :last-offer-id="betting.lastOfferId.value"
-      :busy="betting.busy.value"
-      :blocked="betting.blocked.value"
-      :error="betting.error.value"
-      @submit="betting.submit"
-      @retry="betting.retry"
-      @refresh-offer="refreshOffer"
-    />
+    >
+      <BetPanel
+        :offer="offer"
+        :offer-ready="!loading && !offerError"
+        :expired="expired"
+        :bet="betting.bet.value"
+        :last-offer-id="betting.lastOfferId.value"
+        :busy="betting.busy.value"
+        :blocked="betting.blocked.value"
+        :error="betting.error.value"
+        @submit="betting.submit"
+        @retry="betting.retry"
+        @refresh-offer="refreshOffer"
+      />
+    </OfferPanel>
   </section>
 </template>

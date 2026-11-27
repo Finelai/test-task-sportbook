@@ -7,7 +7,9 @@ vi.mock("@/shared/api/http", () => ({
     GET: (path: string) =>
       path === "/api/v1/line"
         ? Promise.resolve({ data: { version: 1, matches: [] } })
-        : get(path),
+        : path === "/api/v1/wallet"
+          ? Promise.resolve({ data: { available: "10.00", reserved: "0.00" } })
+          : get(path),
   },
 }));
 vi.mock("@/pages/sportsbook", () => ({
@@ -24,11 +26,17 @@ describe("navigation", () => {
     const wrapper = mount(App);
     await flushPromises();
     expect(wrapper.text()).toContain("У вас пока нет ставок");
+    expect(wrapper.get('button[aria-haspopup="dialog"]').text()).toContain(
+      "10.00",
+    );
     expect(get).toHaveBeenCalledTimes(1);
     window.location.hash = "#/";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain("Тестовая линия");
+    expect(wrapper.get('button[aria-haspopup="dialog"]').text()).toContain(
+      "10.00",
+    );
     window.location.hash = "#/my-bets";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     await flushPromises();
