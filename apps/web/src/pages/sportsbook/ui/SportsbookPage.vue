@@ -1,6 +1,28 @@
 <script setup lang="ts">
+import { ref } from "vue";
+import type { Match } from "@/shared/api/types";
 import { LineList, useLine } from "@/entities/line";
+import { OfferPanel, useOffer } from "@/features/select-outcome";
 const { snapshot, connection, error } = useLine();
+const {
+  offer,
+  loading,
+  error: offerError,
+  expired,
+  remainingSeconds,
+  select,
+  refresh,
+} = useOffer();
+const selectedMatch = ref<Match | null>(null);
+
+function selectOutcome(
+  matchId: string,
+  outcome: Match["quotes"][number]["outcome"],
+) {
+  selectedMatch.value =
+    snapshot.value?.matches.find((match) => match.matchId === matchId) ?? null;
+  void select(matchId, outcome);
+}
 </script>
 
 <template>
@@ -33,6 +55,16 @@ const { snapshot, connection, error } = useLine();
     <LineList
       v-if="snapshot"
       :matches="snapshot.matches"
+      @select="selectOutcome"
+    />
+    <OfferPanel
+      :offer="offer"
+      :match="selectedMatch"
+      :remaining-seconds="remainingSeconds"
+      :loading="loading"
+      :error="offerError"
+      :expired="expired"
+      @refresh="refresh"
     />
   </section>
 </template>

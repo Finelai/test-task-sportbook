@@ -24,6 +24,13 @@ describe("line list", () => {
     expect(wrapper.text()).toContain("Х");
     expect(wrapper.text()).toContain("П2");
     expect(wrapper.text()).toContain("2.10");
+    expect(wrapper.findAll("button")[3]?.text()).toBe("2.10");
+    expect(
+      wrapper.findAll("[data-outcome-heading]").map((item) => item.text()),
+    ).toEqual(["П1", "Х", "П2"]);
+    expect(wrapper.findAll("button")[3]?.attributes("aria-label")).toContain(
+      "П1",
+    );
     expect(
       wrapper
         .findAll("button")
