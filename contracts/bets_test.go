@@ -131,7 +131,7 @@ func TestListBetsContract(t *testing.T) {
 	}
 	for _, name := range []string{"ActiveBetListItem", "RejectedBetListItem"} {
 		schema := doc.Components.Schemas[name]
-		for _, field := range []string{"betId", "status", "amount", "odds", "matchId", "outcome"} {
+		for _, field := range []string{"betId", "status", "amount", "odds", "matchId", "outcome", "createdAt"} {
 			required := false
 			for _, r := range schema.Required {
 				if r == field {
@@ -142,7 +142,7 @@ func TestListBetsContract(t *testing.T) {
 				t.Errorf("%s.%s not required", name, field)
 			}
 		}
-		if !schema.Properties["matchId"].Nullable || !schema.Properties["outcome"].Nullable {
+		if !schema.Properties["matchId"].Nullable || !schema.Properties["outcome"].Nullable || schema.Properties["createdAt"].Nullable || schema.Properties["createdAt"].Format != "date-time" {
 			t.Errorf("%s match and outcome must be nullable", name)
 		}
 	}

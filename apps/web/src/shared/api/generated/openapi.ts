@@ -74,7 +74,7 @@ export interface paths {
     };
     /**
      * Получить список ставок
-     * @description Ставки текущего игрока в порядке возрастания betId. Cursor — betId последней записи предыдущей страницы.
+     * @description Ставки текущего игрока в обратном порядке создания. Cursor — betId последней записи предыдущей страницы. Для ставок, созданных до введения сортировки, исходный порядок неизвестен.
      */
     get: operations["listBets"];
     put?: never;
@@ -191,6 +191,11 @@ export interface components {
       amount: string;
       /** @example 2.10 */
       odds: string;
+      /**
+       * Format: date-time
+       * @description Время создания в UTC
+       */
+      createdAt: string;
       matchId: string | null;
       /** @enum {string|null} */
       outcome: "HOME" | "DRAW" | "AWAY" | null;
@@ -203,6 +208,11 @@ export interface components {
       amount: string;
       /** @example 2.10 */
       odds: string;
+      /**
+       * Format: date-time
+       * @description Время создания в UTC
+       */
+      createdAt: string;
       matchId: string | null;
       /** @enum {string|null} */
       outcome: "HOME" | "DRAW" | "AWAY" | null;

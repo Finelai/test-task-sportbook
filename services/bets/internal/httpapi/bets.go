@@ -21,6 +21,7 @@ type Bet struct {
 	ID, Status, Reason string
 	Amount, Odds       int64
 	MatchID, Outcome   string
+	CreatedAt          time.Time
 }
 type Store interface {
 	Ping(context.Context) error
@@ -94,17 +95,18 @@ func New(store Store) http.Handler {
 			bets = bets[:limit]
 		}
 		type item struct {
-			BetID   string  `json:"betId"`
-			Status  string  `json:"status"`
-			Amount  string  `json:"amount"`
-			Odds    string  `json:"odds"`
-			MatchID *string `json:"matchId"`
-			Outcome *string `json:"outcome"`
-			Reason  string  `json:"reason,omitempty"`
+			BetID     string    `json:"betId"`
+			Status    string    `json:"status"`
+			Amount    string    `json:"amount"`
+			Odds      string    `json:"odds"`
+			MatchID   *string   `json:"matchId"`
+			Outcome   *string   `json:"outcome"`
+			CreatedAt time.Time `json:"createdAt"`
+			Reason    string    `json:"reason,omitempty"`
 		}
 		items := make([]item, 0, len(bets))
 		for _, bet := range bets {
-			v := item{BetID: bet.ID, Status: bet.Status, Amount: fmt.Sprintf("%d.%02d", bet.Amount/100, bet.Amount%100), Odds: fmt.Sprintf("%d.%02d", bet.Odds/100, bet.Odds%100)}
+			v := item{BetID: bet.ID, Status: bet.Status, Amount: fmt.Sprintf("%d.%02d", bet.Amount/100, bet.Amount%100), Odds: fmt.Sprintf("%d.%02d", bet.Odds/100, bet.Odds%100), CreatedAt: bet.CreatedAt}
 			if bet.MatchID != "" {
 				v.MatchID = &bet.MatchID
 			}

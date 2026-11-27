@@ -107,7 +107,7 @@ paths:
   /api/v1/bets:
     get:
       summary: Получить список ставок
-      description: Ставки текущего игрока в порядке возрастания betId. Cursor — betId последней записи предыдущей страницы.
+      description: Ставки текущего игрока в обратном порядке создания. Cursor — betId последней записи предыдущей страницы. Для ставок, созданных до введения сортировки, исходный порядок неизвестен.
       operationId: listBets
       parameters:
         - name: limit
@@ -313,22 +313,24 @@ components:
         - $ref: '#/components/schemas/RejectedBetListItem'
     ActiveBetListItem:
       type: object
-      required: [betId, status, amount, odds, matchId, outcome]
+      required: [betId, status, amount, odds, matchId, outcome, createdAt]
       properties:
         betId: {type: string}
         status: {type: string, enum: [pending, accepted]}
         amount: {type: string, example: '3.00'}
         odds: {type: string, example: '2.10'}
+        createdAt: {type: string, format: date-time, description: Время создания в UTC}
         matchId: {type: string, nullable: true}
         outcome: {type: string, nullable: true, enum: [HOME, DRAW, AWAY, null]}
     RejectedBetListItem:
       type: object
-      required: [betId, status, amount, odds, matchId, outcome, reason]
+      required: [betId, status, amount, odds, matchId, outcome, createdAt, reason]
       properties:
         betId: {type: string}
         status: {type: string, enum: [rejected]}
         amount: {type: string, example: '3.00'}
         odds: {type: string, example: '2.10'}
+        createdAt: {type: string, format: date-time, description: Время создания в UTC}
         matchId: {type: string, nullable: true}
         outcome: {type: string, nullable: true, enum: [HOME, DRAW, AWAY, null]}
         reason:

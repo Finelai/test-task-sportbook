@@ -12,7 +12,11 @@ import (
 
 	"github.com/finelai/test-task-sportbook/services/bets/internal/httpapi"
 	"github.com/finelai/test-task-sportbook/services/bets/internal/postgres"
+	"github.com/finelai/test-task-sportbook/services/bets/migrations"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
@@ -169,16 +173,16 @@ func TestListBets(t *testing.T) {
 	}
 	a := items[0].(map[string]any)
 	b := items[1].(map[string]any)
-	if a["betId"] != ids[0] || a["matchId"] != nil || a["outcome"] != nil || a["amount"] != "3.00" || b["betId"] != ids[1] || b["matchId"] != "match-1" || b["outcome"] != "HOME" {
+	if a["betId"] != ids[2] || a["matchId"] != nil || a["outcome"] != nil || a["amount"] != "3.00" || a["createdAt"] == nil || a["reason"] != "insufficient_funds" || b["betId"] != ids[1] || b["matchId"] != "match-1" || b["outcome"] != "HOME" {
 		t.Fatalf("items: %v", items)
 	}
 	code, second := get("?limit=2&cursor=" + ids[1])
 	if code != 200 || len(second["items"].([]any)) != 1 || second["nextCursor"] != nil {
 		t.Fatalf("second: %d %v", code, second)
 	}
-	rejected := second["items"].([]any)[0].(map[string]any)
-	if rejected["betId"] != ids[2] || rejected["reason"] != "insufficient_funds" {
-		t.Fatalf("rejected: %v", rejected)
+	pending := second["items"].([]any)[0].(map[string]any)
+	if pending["betId"] != ids[0] || pending["status"] != "pending" {
+		t.Fatalf("pending: %v", pending)
 	}
 	for _, q := range []string{"?limit=0", "?limit=51", "?limit=x", "?limit=", "?cursor=bad", "?cursor=", "?limit=1&limit=2", "?cursor=" + ids[0] + "&cursor=" + ids[1]} {
 		if code, body := get(q); code != 400 {
@@ -193,5 +197,66 @@ func TestListBets(t *testing.T) {
 	store.Close()
 	if code, body := get(""); code != 503 {
 		t.Fatalf("unavailable: %d %v", code, body)
+	}
+}
+
+func TestCreatedAtMigrationRequiresEmptyBets(t *testing.T) {
+	ctx := context.Background()
+	c, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{ContainerRequest: testcontainers.ContainerRequest{Image: "postgres:17.7-alpine", Env: map[string]string{"POSTGRES_PASSWORD": "test", "POSTGRES_DB": "bets"}, ExposedPorts: []string{"5432/tcp"}, WaitingFor: wait.ForLog("database system is ready to accept connections").WithOccurrence(2).WithStartupTimeout(time.Minute)}, Started: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Terminate(ctx) })
+	host, err := c.Host(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, err := c.MappedPort(ctx, "5432")
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := "postgres://postgres:test@" + host + ":" + port.Port() + "/bets?sslmode=disable"
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	db := stdlib.OpenDBFromPool(pool)
+	defer func() { _ = db.Close() }()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = provider.UpTo(ctx, 2); err != nil {
+		t.Fatal(err)
+	}
+	_, err = pool.Exec(ctx, `INSERT INTO bets (id,player_id,idempotency_key,offer_id,amount,odds) VALUES ('00000000-0000-0000-0000-000000000010','player-1','old','offer',100,200)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := postgres.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err = store.Migrate(ctx); err == nil {
+		t.Fatal("migration must reject bets without known creation time")
+	}
+	if _, err = pool.Exec(ctx, `DELETE FROM bets`); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := store.Submit(ctx, "new", "offer", 300, 210)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := store.List(ctx, "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].ID != fresh.ID || rows[0].CreatedAt.IsZero() {
+		t.Fatalf("missing creation time: %+v", rows)
 	}
 }

@@ -95,9 +95,12 @@ func (q *Queries) GetBet(ctx context.Context, id string) (GetBetRow, error) {
 }
 
 const listBets = `-- name: ListBets :many
-SELECT id, status, reason, amount, odds, match_id, outcome
-FROM bets WHERE player_id = 'player-1' AND id > $1
-ORDER BY id LIMIT $2
+SELECT id, status, reason, amount, odds, match_id, outcome, created_at
+FROM bets WHERE player_id = 'player-1'
+AND ($1::text = '' OR creation_order < COALESCE(
+    (SELECT creation_order FROM bets WHERE id = $1::text AND player_id = 'player-1'), 0
+))
+ORDER BY creation_order DESC LIMIT $2
 `
 
 type ListBetsParams struct {
@@ -106,13 +109,14 @@ type ListBetsParams struct {
 }
 
 type ListBetsRow struct {
-	ID      string
-	Status  string
-	Reason  string
-	Amount  int64
-	Odds    int64
-	MatchID string
-	Outcome string
+	ID        string
+	Status    string
+	Reason    string
+	Amount    int64
+	Odds      int64
+	MatchID   string
+	Outcome   string
+	CreatedAt pgtype.Timestamptz
 }
 
 func (q *Queries) ListBets(ctx context.Context, arg ListBetsParams) ([]ListBetsRow, error) {
@@ -132,6 +136,7 @@ func (q *Queries) ListBets(ctx context.Context, arg ListBetsParams) ([]ListBetsR
 			&i.Odds,
 			&i.MatchID,
 			&i.Outcome,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
