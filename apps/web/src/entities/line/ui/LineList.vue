@@ -2,10 +2,39 @@
 import type { Match } from "@/shared/api/types";
 
 defineProps<{ matches: Match[] }>();
+defineEmits<{
+  select: [matchId: string, outcome: Match["quotes"][number]["outcome"]];
+}>();
 const labels = { HOME: "П1", DRAW: "Х", AWAY: "П2" } as const;
+const columns = {
+  HOME: "col-start-1",
+  DRAW: "col-start-2",
+  AWAY: "col-start-3",
+} as const;
 </script>
 
 <template>
+  <div class="mb-2 px-4 sm:flex sm:justify-end">
+    <div
+      class="grid grid-cols-3 gap-2 text-center text-sm font-medium text-slate-600 sm:w-72 sm:shrink-0"
+    >
+      <span
+        data-outcome-heading
+        title="Победа первой команды"
+        >П1</span
+      >
+      <span
+        data-outcome-heading
+        title="Ничья"
+        >Х</span
+      >
+      <span
+        data-outcome-heading
+        title="Победа второй команды"
+        >П2</span
+      >
+    </div>
+  </div>
   <ul class="space-y-3">
     <li
       v-for="match in matches"
@@ -24,16 +53,17 @@ const labels = { HOME: "П1", DRAW: "Х", AWAY: "П2" } as const;
           Рынок закрыт
         </p>
       </div>
-      <div class="mt-3 grid grid-cols-3 gap-2 sm:mt-0 sm:min-w-72">
+      <div class="mt-3 grid grid-cols-3 gap-2 sm:mt-0 sm:w-72 sm:shrink-0">
         <button
           v-for="quote in match.quotes"
           :key="quote.outcome"
           type="button"
           :disabled="!match.open"
+          :class="columns[quote.outcome]"
           :aria-label="`${match.homeTeam} — ${match.awayTeam}, ${labels[quote.outcome]}, коэффициент ${quote.odds}`"
           class="rounded-lg border border-slate-200 px-3 py-2 text-sm hover:border-blue-500 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+          @click="$emit('select', match.matchId, quote.outcome)"
         >
-          <span class="text-slate-500">{{ labels[quote.outcome] }}</span>
           <span class="font-semibold text-slate-900">{{ quote.odds }}</span>
         </button>
       </div>
