@@ -56,6 +56,7 @@ generate: $(PROTOC_GEN_GO) $(PROTOC_GEN_GO_GRPC) $(SQLC)
 test:
 	go test ./...
 	npm --prefix apps/web test
+	npm --prefix apps/web run test:unit
 
 test-integration:
 	go test -tags=integration -count=1 ./...
