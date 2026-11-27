@@ -25,4 +25,6 @@ type Bet struct {
 	LeaseUntil     pgtype.Timestamptz
 	NextAttemptAt  pgtype.Timestamptz
 	Attempts       int32
+	CreationOrder  pgtype.Int8
+	CreatedAt      pgtype.Timestamptz
 }

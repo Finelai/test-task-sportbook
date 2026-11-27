@@ -101,3 +101,50 @@ func testGetBet(t *testing.T, doc openAPIDocument) {
 		}
 	}
 }
+
+func TestListBetsContract(t *testing.T) {
+	doc := loadOpenAPI(t)
+	op, ok := doc.Paths["/api/v1/bets"]["get"]
+	if !ok {
+		t.Fatal("GET /api/v1/bets missing")
+	}
+	if op.Responses["200"].Content["application/json"].Schema.Ref != "#/components/schemas/BetList" {
+		t.Error("200 must return BetList")
+	}
+	for _, status := range []string{"400", "503"} {
+		if op.Responses[status].Content["application/json"].Schema.Ref != "#/components/schemas/Error" {
+			t.Errorf("%s error missing", status)
+		}
+	}
+	params := map[string]bool{}
+	for _, p := range op.Parameters {
+		if p.In != "query" || p.Required {
+			t.Errorf("invalid parameter %s", p.Name)
+		}
+		params[p.Name] = true
+		if p.Name == "limit" && (p.Schema.Type != "integer" || p.Schema.Minimum == nil || *p.Schema.Minimum != 1 || p.Schema.Maximum == nil || *p.Schema.Maximum != 50 || p.Schema.Default == nil || *p.Schema.Default != 20) {
+			t.Error("invalid limit bounds or default")
+		}
+	}
+	if !params["limit"] || !params["cursor"] {
+		t.Error("pagination parameters missing")
+	}
+	for _, name := range []string{"ActiveBetListItem", "RejectedBetListItem"} {
+		schema := doc.Components.Schemas[name]
+		for _, field := range []string{"betId", "status", "amount", "odds", "matchId", "outcome", "createdAt"} {
+			required := false
+			for _, r := range schema.Required {
+				if r == field {
+					required = true
+				}
+			}
+			if !required {
+				t.Errorf("%s.%s not required", name, field)
+			}
+		}
+		if !schema.Properties["matchId"].Nullable || !schema.Properties["outcome"].Nullable || schema.Properties["createdAt"].Nullable || schema.Properties["createdAt"].Format != "date-time" {
+			t.Errorf("%s match and outcome must be nullable", name)
+		}
+	}
+
+}
