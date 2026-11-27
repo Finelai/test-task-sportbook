@@ -15,6 +15,9 @@ func (s fakeStore) Balance(context.Context, string) (int64, int64, error) { retu
 func (s fakeStore) Credit(context.Context, string, string, int64) (app.CreditResult, error) {
 	return app.CreditResult{}, s.err
 }
+func (s fakeStore) Operations(context.Context, string, string, int32) ([]app.Operation, error) {
+	return nil, s.err
+}
 func (s fakeStore) Ping(context.Context) error { return s.err }
 func TestInitialBalance(t *testing.T) {
 	h := New(fakeStore{})

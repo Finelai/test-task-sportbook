@@ -225,6 +225,34 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
               example: {code: unavailable, message: Wallet is temporarily unavailable}
+  /api/v1/wallet/operations:
+    get:
+      summary: Получить историю операций кошелька
+      description: Зачисления и окончательные списания текущего игрока, новые сначала.
+      operationId: listWalletOperations
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+        - name: cursor
+          in: query
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Страница операций
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WalletOperations'}
+        '400':
+          description: Некорректные параметры
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: Кошелёк временно недоступен
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /api/v1/wallet/credits:
     post:
       summary: Пополнить кошелёк
@@ -281,6 +309,22 @@ components:
         operationId: {type: string, example: credit-1}
         available: {type: string, example: '10.00'}
         reserved: {type: string, example: '0.00'}
+    WalletOperation:
+      type: object
+      required: [id, type, amount, createdAt]
+      properties:
+        id: {type: string, format: uuid, description: Идентификатор операции}
+        type: {type: string, enum: [credit, debit]}
+        amount: {type: string, example: '10.00'}
+        createdAt: {type: string, format: date-time, description: Время операции в UTC}
+    WalletOperations:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/WalletOperation'}
+        nextCursor: {type: string, format: uuid, nullable: true}
     WalletBalance:
       type: object
       required: [available, reserved]

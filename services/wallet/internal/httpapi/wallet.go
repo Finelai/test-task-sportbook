@@ -8,14 +8,18 @@ import (
 	"github.com/finelai/test-task-sportbook/services/wallet/internal/app"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type Store interface {
 	Balance(context.Context, string) (int64, int64, error)
 	Ping(context.Context) error
 	Credit(context.Context, string, string, int64) (app.CreditResult, error)
+	Operations(context.Context, string, string, int32) ([]app.Operation, error)
 }
 
 func New(store Store) http.Handler {
@@ -47,6 +51,76 @@ func New(store Store) http.Handler {
 			Available string `json:"available"`
 			Reserved  string `json:"reserved"`
 		}{format(a), format(b)})
+	})
+
+	mux.HandleFunc("GET /api/v1/wallet/operations", func(w http.ResponseWriter, r *http.Request) {
+		fail := func(status int, code, message string) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message})
+		}
+		query := r.URL.Query()
+		limit := 20
+		var cursor string
+		if values, ok := query["limit"]; ok {
+			if len(values) != 1 || values[0] == "" {
+				fail(400, "invalid_request", "Invalid request")
+				return
+			}
+			for _, c := range values[0] {
+				if c < '0' || c > '9' {
+					fail(400, "invalid_request", "Invalid request")
+					return
+				}
+			}
+			n, err := strconv.Atoi(values[0])
+			if err != nil || n < 1 || n > 50 {
+				fail(400, "invalid_request", "Invalid request")
+				return
+			}
+			limit = n
+		}
+		if values, ok := query["cursor"]; ok {
+			if len(values) != 1 {
+				fail(400, "invalid_request", "Invalid request")
+				return
+			}
+			id, err := uuid.Parse(values[0])
+			if err != nil || id.String() != values[0] {
+				fail(400, "invalid_request", "Invalid request")
+				return
+			}
+			cursor = values[0]
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		rows, err := store.Operations(ctx, "player-1", cursor, int32(limit+1))
+		if err != nil {
+			fail(503, "unavailable", "Wallet is temporarily unavailable")
+			return
+		}
+		var next *string
+		if len(rows) > limit {
+			v := rows[limit-1].ID
+			next = &v
+			rows = rows[:limit]
+		}
+		type item struct {
+			ID        string    `json:"id"`
+			Type      string    `json:"type"`
+			Amount    string    `json:"amount"`
+			CreatedAt time.Time `json:"createdAt"`
+		}
+		items := make([]item, 0, len(rows))
+		for _, row := range rows {
+			items = append(items, item{row.ID, row.Type, format(row.Amount), row.CreatedAt.UTC()})
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(struct {
+			Items      []item  `json:"items"`
+			NextCursor *string `json:"nextCursor"`
+		}{items, next})
 	})
 
 	mux.HandleFunc("POST /api/v1/wallet/credits", func(w http.ResponseWriter, r *http.Request) {

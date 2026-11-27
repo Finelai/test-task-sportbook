@@ -35,7 +35,7 @@ func (s *Store) Migrate(ctx context.Context) error {
 }
 func (s *Store) Ping(ctx context.Context) error {
 	var applied bool
-	e := s.pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM goose_db_version WHERE version_id=1 AND is_applied)").Scan(&applied)
+	e := s.pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM goose_db_version WHERE version_id=5 AND is_applied)").Scan(&applied)
 	if e != nil {
 		return e
 	}
@@ -268,4 +268,21 @@ func (s *Store) Release(ctx context.Context, bet, player string) (app.ReleaseRes
 		return 0, err
 	}
 	return app.Released, nil
+}
+
+func (s *Store) Operations(ctx context.Context, player string, cursor string, limit int32) ([]app.Operation, error) {
+	rows, err := s.pool.Query(ctx, `SELECT public_id::text, CASE operation WHEN 'capture' THEN 'debit' ELSE 'credit' END, amount, created_at FROM wallet_journal WHERE player_id=$1 AND operation IN ('credit','capture') AND ($2::text='' OR id < COALESCE((SELECT id FROM wallet_journal WHERE public_id = NULLIF($2::text, '')::uuid AND player_id=$1 AND operation IN ('credit','capture')), 0)) ORDER BY id DESC LIMIT $3`, player, cursor, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make([]app.Operation, 0)
+	for rows.Next() {
+		var item app.Operation
+		if err := rows.Scan(&item.ID, &item.Type, &item.Amount, &item.CreatedAt); err != nil {
+			return nil, err
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
 }

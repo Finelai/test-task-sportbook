@@ -98,5 +98,6 @@ const countdown = computed(() => {
     >
       Выберите исход в линии.
     </p>
+    <slot />
   </aside>
 </template>
