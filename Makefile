@@ -14,7 +14,7 @@ test-hooks:
 lint: lint-go lint-web
 
 lint-go: $(GOLANGCI_LINT)
-	@unformatted="$$(git ls-files -z -c -o --exclude-standard -- '*.go' | xargs -0 gofmt -l)" || exit $$?; \
+	@unformatted="$$(git ls-files -z -c -o --exclude-standard -- '*.go' | xargs -0 sh -c 'for file do [ ! -f "$$file" ] || gofmt -l "$$file" || exit; done' sh)" || exit $$?; \
 	if [ -n "$$unformatted" ]; then printf 'Run gofmt on:\n%s\n' "$$unformatted"; exit 1; fi
 	$(GOLANGCI_LINT) run
 

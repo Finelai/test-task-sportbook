@@ -4,10 +4,10 @@ Bets принимает заявки `POST /api/v1/bets` для игрока `pl
 
 ## Локальный стенд
 
-Освободите порт 8080 от других профилей. Запустите отдельный проект:
+Освободите порт 8080. Запустите отдельный проект:
 
 ```sh
-docker compose -p bets-manual --profile bets-check up --build -d --wait
+docker compose -p bets-manual up --build -d --wait
 ```
 
 Откройте [Swagger UI](http://localhost:8080/docs/). Line, Wallet и POST ставки обслуживаются реальными сервисами. GET ставки возвращает сохранённый статус для игрока `player-1`. `GET /api/v1/bets` возвращает список его ставок. Параметр `limit` задаёт размер страницы от 1 до 50 (по умолчанию 20). Для следующей страницы передайте `nextCursor` в `cursor`. Новые записи показываются первыми. Для ставок, созданных до введения сортировки, исходный порядок неизвестен. `matchId` и `outcome` могут быть `null`, пока данные не подтверждены. `createdAt` — время создания ставки в UTC. Для применения миграции времени таблица ставок должна быть пуста. Внутренние gRPC-порты не опубликованы на хосте.
@@ -17,7 +17,7 @@ docker compose -p bets-manual --profile bets-check up --build -d --wait
 Остановить стенд без удаления данных:
 
 ```sh
-docker compose -p bets-manual --profile bets-check down
+docker compose -p bets-manual down
 ```
 
 Для настройки обработчика доступны `BETS_LEASE`, `BETS_GRPC_DEADLINE`, `BETS_RETRY_MIN`, `BETS_RETRY_MAX`, `BETS_POLL_INTERVAL` в формате Go duration. По умолчанию используются 15 секунд, 2 секунды, 1 секунда, 30 секунд и 200 миллисекунд соответственно.

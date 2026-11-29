@@ -20,108 +20,10 @@ services:
       timeout: 3s
       retries: 12
 
-  contract-check:
-    profiles: [contract-check, line-check, wallet-check, bets-check]
-    build:
-      context: .
-      dockerfile: tools/contract-check/Dockerfile
-
-  contract-check-grpc:
-    profiles: [contract-check]
-    build:
-      context: .
-      dockerfile: tools/contract-check-grpc/Dockerfile
-    ports:
-      - "9091:9091"
-
   swagger-ui:
     image: swaggerapi/swagger-ui:v5.30.3
     environment:
       SWAGGER_JSON_URL: /docs/openapi.yaml
-
-  nginx:
-    profiles: [contract-check]
-    image: nginx:1.29.4-alpine
-    ports:
-      - "8081:8080"
-    volumes:
-      - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./contracts/openapi:/etc/nginx/contracts:ro
-    depends_on:
-      - contract-check
-      - swagger-ui
-
-  line:
-    profiles: [line-check, wallet-check]
-    ports:
-      - "127.0.0.1:9092:9092"
-    build:
-      context: .
-      dockerfile: services/line/Dockerfile
-    environment:
-      DATABASE_URL: postgres://line:${LINE_DB_PASSWORD:-line}@postgres:5432/line?sslmode=disable
-      LINE_MAX_ODDS_CHANGE: ${LINE_MAX_ODDS_CHANGE:-0.50}
-      LINE_OFFER_TTL: ${LINE_OFFER_TTL:-60s}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/readyz"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-
-  nginx-line:
-    profiles: [line-check]
-    build:
-      context: ./infra/nginx-line
-    ports:
-      - "8082:8080"
-    volumes:
-      - ./contracts/openapi:/etc/nginx/contracts:ro
-    depends_on:
-      line:
-        condition: service_healthy
-      contract-check:
-        condition: service_started
-      swagger-ui:
-        condition: service_started
-
-  wallet:
-    profiles: [wallet-check]
-    ports:
-      - "127.0.0.1:9093:9093"
-    build:
-      context: .
-      dockerfile: services/wallet/Dockerfile
-    environment:
-      DATABASE_URL: postgres://wallet:${WALLET_DB_PASSWORD:-wallet}@postgres:5432/wallet?sslmode=disable
-    depends_on:
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8082/readyz"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-
-  nginx-wallet:
-    profiles: [wallet-check]
-    build:
-      context: ./infra/nginx-wallet
-    ports:
-      - "8083:8080"
-    volumes:
-      - ./contracts/openapi:/etc/nginx/contracts:ro
-    depends_on:
-      line:
-        condition: service_healthy
-      wallet:
-        condition: service_healthy
-      contract-check:
-        condition: service_started
-      swagger-ui:
-        condition: service_started
 
   web:
     build:
@@ -194,21 +96,6 @@ services:
       timeout: 3s
       retries: 12
 
-  nginx-bets:
-    profiles: [bets-check]
-    build:
-      context: ./infra/nginx-bets
-    ports:
-      - "8084:8080"
-    volumes:
-      - ./contracts/openapi:/etc/nginx/contracts:ro
-    depends_on:
-      bets:
-        condition: service_healthy
-      contract-check:
-        condition: service_started
-      swagger-ui:
-        condition: service_started
 
 volumes:
   postgres_data:

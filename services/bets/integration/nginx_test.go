@@ -34,14 +34,14 @@ func TestNginxResolvesRecreatedBets(t *testing.T) {
 		return c
 	}
 	backend := func(aliases []string) testcontainers.Container {
-		return start(testcontainers.ContainerRequest{Image: "nginx:1.29.4-alpine", Networks: []string{nw.Name}, NetworkAliases: map[string][]string{nw.Name: aliases}, Files: []testcontainers.ContainerFile{{Reader: strings.NewReader("server { listen 8080; listen 8083; location / { return 204; } }"), ContainerFilePath: "/etc/nginx/conf.d/default.conf", FileMode: 0644}}, WaitingFor: wait.ForLog("start worker processes").WithStartupTimeout(time.Minute)})
+		return start(testcontainers.ContainerRequest{Image: "nginx:1.29.4-alpine", Networks: []string{nw.Name}, NetworkAliases: map[string][]string{nw.Name: aliases}, Files: []testcontainers.ContainerFile{{Reader: strings.NewReader("server { listen 8080; listen 8081; listen 8082; listen 8083; location / { return 204; } }"), ContainerFilePath: "/etc/nginx/conf.d/default.conf", FileMode: 0644}}, WaitingFor: wait.ForLog("start worker processes").WithStartupTimeout(time.Minute)})
 	}
-	first := backend([]string{"bets", "line-bets", "wallet-bets", "contract-check", "swagger-ui"})
+	first := backend([]string{"bets", "line-bets", "wallet-bets", "swagger-ui"})
 	firstIP, err := first.ContainerIP(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, err := filepath.Abs("../../../infra/nginx-bets/default.conf")
+	path, err := filepath.Abs("../../../infra/nginx/app.conf")
 	if err != nil {
 		t.Fatal(err)
 	}
