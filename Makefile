@@ -62,4 +62,5 @@ test-integration:
 	go test -tags=integration -count=1 ./...
 
 test-e2e:
-	@echo 'Playwright tests will be added in task 6.'
+	docker compose build
+	npm --prefix apps/web run test:e2e

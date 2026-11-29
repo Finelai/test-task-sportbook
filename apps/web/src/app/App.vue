@@ -49,12 +49,14 @@ onUnmounted(() => window.removeEventListener("hashchange", updateRoute));
     >
       <a
         href="#/"
+        data-testid="nav-line"
         :aria-current="route !== '#/my-bets' ? 'page' : undefined"
         class="border-b-2 border-transparent px-1 py-2 text-slate-700 aria-[current=page]:border-blue-700 aria-[current=page]:font-semibold"
         >Линия</a
       >
       <a
         href="#/my-bets"
+        data-testid="nav-my-bets"
         :aria-current="route === '#/my-bets' ? 'page' : undefined"
         class="border-b-2 border-transparent px-1 py-2 text-slate-700 aria-[current=page]:border-blue-700 aria-[current=page]:font-semibold"
         >Мои ставки</a

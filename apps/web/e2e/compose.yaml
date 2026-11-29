@@ -1,0 +1,13 @@
+services:
+  web:
+    image: mini-sportsbook-web
+    ports: !override
+      - "127.0.0.1::8080"
+  line-bets:
+    image: mini-sportsbook-line-bets
+    environment:
+      LINE_MAX_ODDS_CHANGE: "100.00"
+  wallet-bets:
+    image: mini-sportsbook-wallet-bets
+  bets:
+    image: mini-sportsbook-bets

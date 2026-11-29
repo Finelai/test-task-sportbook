@@ -49,6 +49,8 @@ function selectOutcome(
         Линия
       </h2>
       <p
+        data-testid="line-connection"
+        :data-state="connection"
         role="status"
         class="text-sm text-slate-600"
       >

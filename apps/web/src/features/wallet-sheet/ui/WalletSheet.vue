@@ -62,6 +62,7 @@ function date(value: string) {
 <template>
   <button
     ref="trigger"
+    data-testid="wallet-trigger"
     type="button"
     aria-haspopup="dialog"
     :aria-expanded="open"
@@ -85,7 +86,10 @@ function date(value: string) {
         fill="currentColor"
       />
     </svg>
-    <span v-if="balance">{{ balance.available }}</span
+    <span
+      v-if="balance"
+      data-testid="wallet-trigger-balance"
+      >{{ balance.available }}</span
     ><span v-else-if="loading">Загрузка…</span><span v-else>Кошелёк</span
     ><span
       v-if="error"
@@ -96,6 +100,7 @@ function date(value: string) {
   </button>
   <dialog
     ref="dialog"
+    data-testid="wallet-dialog"
     aria-labelledby="wallet-title"
     class="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-md overflow-hidden bg-white p-0 shadow-xl backdrop:bg-black/50"
     @click.self="close"
@@ -114,6 +119,7 @@ function date(value: string) {
         <button
           type="button"
           aria-label="Закрыть кошелёк"
+          data-testid="wallet-close"
           class="rounded-lg border border-slate-300 px-3 py-2"
           @click="close"
         >
@@ -122,7 +128,10 @@ function date(value: string) {
       </header>
       <div class="flex min-h-0 flex-1 flex-col gap-4 p-4">
         <div>
-          <p v-if="balance">Доступно: {{ balance.available }}</p>
+          <p v-if="balance">
+            Доступно:
+            <span data-testid="wallet-available">{{ balance.available }}</span>
+          </p>
           <p v-if="balance">Зарезервировано: {{ balance.reserved }}</p>
           <p
             v-if="!balance && loading"
@@ -145,12 +154,14 @@ function date(value: string) {
           <label class="flex flex-col gap-1"
             >Сумма пополнения<input
               v-model="amount"
+              data-testid="credit-amount"
               inputmode="decimal"
               autocomplete="off"
               :disabled="pending || busy"
               class="rounded-lg border border-slate-300 px-3 py-2" /></label
           ><button
             type="submit"
+            data-testid="credit-submit"
             :disabled="pending || busy"
             class="rounded-lg bg-blue-700 px-4 py-2 text-white disabled:opacity-50"
           >
@@ -212,6 +223,7 @@ function date(value: string) {
               <li
                 v-for="item in history.items.value"
                 :key="item.id"
+                :data-testid="`wallet-operation-${item.type}`"
                 class="flex items-center justify-between gap-3 py-3"
               >
                 <div>

@@ -73,6 +73,7 @@ function submit() {
       <label class="flex flex-col gap-1"
         >Сумма ставки<input
           v-model="amount"
+          data-testid="bet-amount"
           inputmode="decimal"
           autocomplete="off"
           :disabled="blocked || busy"
@@ -80,6 +81,7 @@ function submit() {
       /></label>
       <button
         type="submit"
+        data-testid="bet-submit"
         :disabled="!offer || expired || blocked || busy || needsOffer"
         class="rounded-lg bg-blue-700 px-4 py-2 text-white disabled:opacity-50"
       >
@@ -111,6 +113,8 @@ function submit() {
     </p>
     <p
       v-if="bet?.status === 'accepted'"
+      data-testid="bet-result"
+      data-status="accepted"
       role="status"
       class="mt-2 text-green-700"
     >
@@ -118,12 +122,16 @@ function submit() {
     </p>
     <div
       v-if="bet?.status === 'rejected'"
+      data-testid="bet-result"
+      data-status="rejected"
+      :data-reason="bet.reason"
       role="status"
       class="mt-2 text-red-700"
     >
       <p>Ставка отклонена: {{ reasons[bet.reason] }}.</p>
       <button
         v-if="needsOffer"
+        data-testid="refresh-offer"
         type="button"
         class="mt-2 rounded-lg border border-slate-300 px-4 py-2"
         @click="emit('refreshOffer')"
