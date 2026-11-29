@@ -5,6 +5,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
+  build: { manifest: true },
   server: {
     proxy: { "/api": "http://localhost:8080" },
   },

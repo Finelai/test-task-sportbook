@@ -41,3 +41,53 @@ jobs:
       - run: npm --prefix apps/web run build
       - run: npm --prefix apps/web exec -- playwright install --with-deps chromium
       - run: make test-e2e
+
+  performance:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.7-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm ci --prefix apps/web
+      - run: npm ci --prefix tools/perf
+      - run: node --test tools/perf/report.test.mjs tools/perf/measure.test.mjs tools/perf/artifact.test.mjs tools/perf/server.test.mjs
+      - run: sh tools/perf/test-integration.sh
+      - run: npm --prefix apps/web exec -- playwright install --with-deps chromium
+      - name: Initialize build metrics database
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres <<'SQL'
+          CREATE ROLE build_metrics LOGIN PASSWORD 'build_metrics';
+          CREATE DATABASE build_metrics OWNER build_metrics;
+          SQL
+          docker exec -i -e GRAFANA_DB_PASSWORD=grafana_metrics "$POSTGRES_CONTAINER" \
+            psql -X -v ON_ERROR_STOP=1 -U postgres -d build_metrics < infra/postgres/002_build_metrics.sql
+      - name: Measure production build
+        env:
+          BUILD_ID: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          BUILD_METRICS_DATABASE_URL: postgres://build_metrics:build_metrics@127.0.0.1:${{ job.services.postgres.ports[5432] }}/build_metrics
+          PERF_REPORT_PATH: artifacts/performance/ci-report.json
+        run: make build
+      - name: Publish performance report
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: build-performance-report
+          path: artifacts/performance/ci-report.json
+          if-no-files-found: warn

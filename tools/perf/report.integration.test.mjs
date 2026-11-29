@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -158,6 +158,91 @@ test("imports, updates, rejects invalid reports and enforces read-only Grafana",
   } finally {
     await reader.end();
     await writer.end();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("creates and imports measured reports and preserves them on DB failure", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "sportsbook-measured-"));
+  const dist = join(dir, "dist"),
+    runs = join(dir, "runs"),
+    output = join(dir, "report.json");
+  try {
+    await mkdir(join(dist, ".vite"), { recursive: true });
+    await mkdir(runs);
+    await writeFile(join(dist, "main.js"), "console.log(1)");
+    await writeFile(join(dist, "main.css"), "body{}");
+    await writeFile(
+      join(dist, ".vite", "manifest.json"),
+      JSON.stringify({
+        "index.html": { isEntry: true, file: "main.js", css: ["main.css"] },
+      }),
+    );
+    for (let i = 1; i <= 3; i++) {
+      await writeFile(
+        join(runs, `run-${i}.json`),
+        JSON.stringify({
+          audits: {
+            "first-contentful-paint": { numericValue: i * 100 },
+            "largest-contentful-paint": { numericValue: i * 200 },
+          },
+        }),
+      );
+    }
+    const run = (url, id) =>
+      spawnSync(
+        process.execPath,
+        ["tools/perf/create-report.mjs", dist, runs, output],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            BUILD_METRICS_DATABASE_URL: url,
+            BUILD_ID: id,
+            PERF_REVISION: "test-sha",
+          },
+        },
+      );
+    const ready = spawnSync(process.execPath, ["tools/perf/wait-db.mjs"], {
+      encoding: "utf8",
+      env: { ...process.env, BUILD_METRICS_DATABASE_URL: writerURL },
+    });
+    assert.equal(ready.status, 0, ready.stderr);
+    let result = run(writerURL, "measured-success");
+    assert.equal(result.status, 0, result.stderr);
+    let artifact = JSON.parse(await readFile(output, "utf8"));
+    assert.equal(artifact.fcpMs, 200);
+    assert.equal(artifact.lcpMs, 400);
+    const writer = new pg.Client({ connectionString: writerURL });
+    await writer.connect();
+    try {
+      const rows = await writer.query(
+        "SELECT build_id, fcp_ms, lcp_ms FROM build_metrics WHERE build_id=$1",
+        [artifact.buildId],
+      );
+      assert.equal(rows.rowCount, 1);
+      assert.equal(rows.rows[0].fcp_ms, artifact.fcpMs);
+      assert.equal(rows.rows[0].lcp_ms, artifact.lcpMs);
+    } finally {
+      await writer.end();
+    }
+    result = run(
+      "postgres://nobody:bad@127.0.0.1:1/missing?connect_timeout=1",
+      "measured-db-failure",
+    );
+    assert.notEqual(result.status, 0);
+    artifact = JSON.parse(await readFile(output, "utf8"));
+    assert.equal(artifact.buildId, "measured-db-failure");
+    await writeFile(
+      join(runs, "run-2.json"),
+      JSON.stringify({
+        audits: { "first-contentful-paint": { numericValue: 100 } },
+      }),
+    );
+    result = run(writerURL, "measured-missing-lcp");
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /LCP/);
+  } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });

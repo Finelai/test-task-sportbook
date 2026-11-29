@@ -1,0 +1,18 @@
+services:
+  app:
+    image: node:22.22.0-alpine
+    user: node
+    environment:
+      PERF_DIST_DIR: /dist
+    volumes:
+      - ${PERF_DIST_DIR:?Set PERF_DIST_DIR}:/dist:ro
+      - ./server.mjs:/app/server.mjs:ro
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    ports:
+      - "127.0.0.1::8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/readyz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
