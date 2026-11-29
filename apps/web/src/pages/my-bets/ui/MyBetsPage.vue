@@ -148,6 +148,8 @@ onUnmounted(() => {
       <li
         v-for="bet in items"
         :key="bet.betId"
+        data-testid="bet-list-item"
+        :data-status="bet.status"
         class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
       >
         <div class="flex flex-wrap items-start justify-between gap-2">
@@ -159,7 +161,8 @@ onUnmounted(() => {
           >
         </div>
         <p class="mt-2">
-          Сумма: {{ bet.amount }} · Коэффициент: {{ bet.odds }}
+          Сумма: <span data-testid="bet-list-amount">{{ bet.amount }}</span> ·
+          Коэффициент: {{ bet.odds }}
         </p>
         <p
           v-if="bet.matchId"

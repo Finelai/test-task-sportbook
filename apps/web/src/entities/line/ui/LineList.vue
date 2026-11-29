@@ -43,12 +43,14 @@ const columns = {
     </div>
     <ul
       aria-label="Матчи"
+      data-testid="match-list"
       tabindex="0"
       class="h-[50vh] overflow-y-auto [scrollbar-color:#94a3b8_#e2e8f0] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
     >
       <li
         v-for="match in matches"
         :key="match.matchId"
+        data-testid="match"
         class="bg-white p-4 even:bg-slate-100 sm:flex sm:items-center sm:justify-between sm:gap-6"
       >
         <div class="min-w-0">
@@ -67,6 +69,7 @@ const columns = {
           <button
             v-for="quote in match.quotes"
             :key="quote.outcome"
+            data-testid="outcome"
             type="button"
             :disabled="!match.open || disabled"
             :class="columns[quote.outcome]"

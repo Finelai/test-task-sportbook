@@ -39,3 +39,5 @@ jobs:
       - run: make test
       - run: make test-integration
       - run: npm --prefix apps/web run build
+      - run: npm --prefix apps/web exec -- playwright install --with-deps chromium
+      - run: make test-e2e

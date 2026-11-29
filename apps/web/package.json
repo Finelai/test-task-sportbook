@@ -13,7 +13,8 @@
     "lint": "eslint . --max-warnings=0",
     "format:check": "prettier --check .",
     "test": "node --test tools/*.test.js",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "openapi-fetch": "0.17.0",
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@bufbuild/buf": "1.50.0",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.56.1",
     "@tailwindcss/vite": "4.1.17",
     "@types/node": "22.15.3",
     "@vitejs/plugin-vue": "6.0.2",
