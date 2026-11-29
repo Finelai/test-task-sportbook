@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	walletv1 "github.com/finelai/test-task-sportbook/contracts/generated/wallet/v1"
+	"github.com/finelai/test-task-sportbook/internal/observability"
 	"github.com/finelai/test-task-sportbook/services/wallet/internal/httpapi"
 	"github.com/finelai/test-task-sportbook/services/wallet/internal/postgres"
 	"github.com/finelai/test-task-sportbook/services/wallet/internal/rpc"
@@ -18,6 +19,7 @@ import (
 )
 
 func main() {
+	metrics := observability.New()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	store, err := postgres.Open(ctx, os.Getenv("DATABASE_URL"))
@@ -33,7 +35,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	grpcServer := grpc.NewServer()
+	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(metrics.UnaryServerInterceptor()))
 	walletv1.RegisterWalletServiceServer(grpcServer, rpc.New(store))
 	go func() {
 		if err := grpcServer.Serve(listener); err != nil {
@@ -42,7 +44,7 @@ func main() {
 		}
 	}()
 	go func() { <-ctx.Done(); grpcServer.Stop() }()
-	server := &http.Server{Addr: ":8082", Handler: httpapi.New(store), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Addr: ":8082", Handler: metrics.HTTP(httpapi.New(store)), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)

@@ -12,6 +12,7 @@ import (
 
 	linev1 "github.com/finelai/test-task-sportbook/contracts/generated/line/v1"
 	walletv1 "github.com/finelai/test-task-sportbook/contracts/generated/wallet/v1"
+	"github.com/finelai/test-task-sportbook/internal/observability"
 	"github.com/finelai/test-task-sportbook/services/bets/internal/app"
 	"github.com/finelai/test-task-sportbook/services/bets/internal/httpapi"
 	"github.com/finelai/test-task-sportbook/services/bets/internal/postgres"
@@ -31,6 +32,7 @@ func duration(name string, fallback time.Duration) time.Duration {
 	return d
 }
 func main() {
+	metrics := observability.New()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	store, err := postgres.Open(ctx, os.Getenv("DATABASE_URL"))
@@ -41,12 +43,12 @@ func main() {
 	if err = store.Migrate(ctx); err != nil {
 		log.Fatal(err)
 	}
-	line, err := grpc.NewClient(os.Getenv("LINE_GRPC_ADDR"), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	line, err := grpc.NewClient(os.Getenv("LINE_GRPC_ADDR"), grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithUnaryInterceptor(metrics.UnaryClientInterceptor("line")))
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer func() { _ = line.Close() }()
-	wallet, err := grpc.NewClient(os.Getenv("WALLET_GRPC_ADDR"), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	wallet, err := grpc.NewClient(os.Getenv("WALLET_GRPC_ADDR"), grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithUnaryInterceptor(metrics.UnaryClientInterceptor("wallet")))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -70,7 +72,7 @@ func main() {
 	if addr == "" {
 		addr = ":8083"
 	}
-	server := &http.Server{Addr: addr, Handler: httpapi.New(store), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Addr: addr, Handler: metrics.HTTP(httpapi.New(store)), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)

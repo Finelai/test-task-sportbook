@@ -5,3 +5,12 @@ scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
+  - job_name: line
+    static_configs:
+      - targets: ["line-bets:8081"]
+  - job_name: wallet
+    static_configs:
+      - targets: ["wallet-bets:8082"]
+  - job_name: bets
+    static_configs:
+      - targets: ["bets:8083"]
