@@ -22,3 +22,7 @@ done
 psql -X --set=ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'
 REVOKE CONNECT ON DATABASE postgres, template0, template1 FROM PUBLIC;
 SQL
+
+export GRAFANA_DB_PASSWORD=${GRAFANA_DB_PASSWORD:-grafana_metrics}
+psql -X --set=ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname build_metrics \
+    --file /etc/sportsbook/002-build-metrics.sql

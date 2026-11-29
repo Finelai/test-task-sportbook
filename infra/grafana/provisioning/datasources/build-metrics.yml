@@ -1,0 +1,17 @@
+apiVersion: 1
+
+datasources:
+  - name: Build metrics PostgreSQL
+    uid: build-metrics
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    user: grafana_metrics
+    database: build_metrics
+    secureJsonData:
+      password: $GRAFANA_DB_PASSWORD
+    jsonData:
+      database: build_metrics
+      sslmode: disable
+      postgresVersion: 1700
+    editable: false
