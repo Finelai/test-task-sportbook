@@ -51,6 +51,10 @@ func (s *Store) Ping(ctx context.Context) error {
 	}
 	return nil
 }
+func (s *Store) PendingStats(ctx context.Context) (int64, float64, error) {
+	row, err := s.queries.PendingStats(ctx)
+	return row.PendingCount, row.OldestAgeSeconds, err
+}
 func (s *Store) Submit(ctx context.Context, key, offer string, amount, odds int64) (httpapi.Bet, error) {
 	row, err := s.queries.SubmitBet(ctx, db.SubmitBetParams{ID: uuid.NewString(), IdempotencyKey: key, OfferID: offer, Amount: amount, Odds: odds})
 	if err != nil {

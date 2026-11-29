@@ -33,7 +33,6 @@ func duration(name string, fallback time.Duration) time.Duration {
 }
 func main() {
 	observability.SetJSONLogger()
-	metrics := observability.New()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	store, err := postgres.Open(ctx, os.Getenv("DATABASE_URL"))
@@ -44,6 +43,7 @@ func main() {
 	if err = store.Migrate(ctx); err != nil {
 		log.Fatal(err)
 	}
+	metrics := observability.NewBets(store)
 	line, err := grpc.NewClient(os.Getenv("LINE_GRPC_ADDR"), grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithChainUnaryInterceptor(observability.UnaryClientLogging("line"), metrics.UnaryClientInterceptor("line")))
 	if err != nil {
 		log.Fatal(err)

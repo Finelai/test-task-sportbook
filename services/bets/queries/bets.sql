@@ -45,3 +45,8 @@ UPDATE bets SET attempts = attempts + 1,
     lease_token = NULL, lease_until = NULL
 WHERE id = sqlc.arg(id) AND lease_token = sqlc.arg(token)
   AND lease_until > now() AND status = 'pending';
+
+-- name: PendingStats :one
+SELECT count(*)::bigint AS pending_count,
+       COALESCE(GREATEST(EXTRACT(EPOCH FROM (now() - min(created_at))), 0), 0)::double precision AS oldest_age_seconds
+FROM bets WHERE status = 'pending';

@@ -16,6 +16,8 @@ import (
 
 type Metrics struct {
 	registry       *prometheus.Registry
+	walletReserve  *prometheus.CounterVec
+	walletCredit   *prometheus.CounterVec
 	lineSSE        prometheus.Gauge
 	lineSource     *prometheus.GaugeVec
 	httpTotal      *prometheus.CounterVec

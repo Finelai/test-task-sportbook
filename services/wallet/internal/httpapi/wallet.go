@@ -22,7 +22,10 @@ type Store interface {
 	Operations(context.Context, string, string, int32) ([]app.Operation, error)
 }
 
-func New(store Store) http.Handler {
+type creditObserver interface{ ObserveCredit(bool) }
+
+func New(store Store) http.Handler { return NewWithObserver(store, nil) }
+func NewWithObserver(store Store, observer creditObserver) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +127,10 @@ func New(store Store) http.Handler {
 	})
 
 	mux.HandleFunc("POST /api/v1/wallet/credits", func(w http.ResponseWriter, r *http.Request) {
+		success := false
+		if observer != nil {
+			defer func() { observer.ObserveCredit(success) }()
+		}
 		fail := func(status int, code, message string) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(status)
@@ -172,6 +179,7 @@ func New(store Store) http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		success = true
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(struct {
 			OperationID string `json:"operationId"`

@@ -16,13 +16,23 @@ type Store interface {
 	Capture(context.Context, string, string) (app.CaptureResult, error)
 	Release(context.Context, string, string) (app.ReleaseResult, error)
 }
+type reserveObserver interface{ ObserveReserve(string) }
+
 type Server struct {
+	observer reserveObserver
 	walletv1.UnimplementedWalletServiceServer
 	store Store
 }
 
-func New(store Store) *Server { return &Server{store: store} }
+func New(store Store) *Server { return NewWithObserver(store, nil) }
+func NewWithObserver(store Store, observer reserveObserver) *Server {
+	return &Server{store: store, observer: observer}
+}
 func (s *Server) Reserve(ctx context.Context, req *walletv1.ReserveRequest) (*walletv1.ReserveResponse, error) {
+	resultLabel := "error"
+	if s.observer != nil {
+		defer func() { s.observer.ObserveReserve(resultLabel) }()
+	}
 	if req == nil || strings.TrimSpace(req.BetId) == "" || strings.TrimSpace(req.PlayerId) == "" || req.AmountMinor <= 0 {
 		return nil, status.Error(codes.InvalidArgument, "invalid reserve request")
 	}
@@ -35,8 +45,10 @@ func (s *Server) Reserve(ctx context.Context, req *walletv1.ReserveRequest) (*wa
 	}
 	switch result {
 	case app.Reserved:
+		resultLabel = "reserved"
 		return &walletv1.ReserveResponse{Result: walletv1.ReserveResult_RESERVED}, nil
 	case app.InsufficientFunds:
+		resultLabel = "insufficient_funds"
 		return &walletv1.ReserveResponse{Result: walletv1.ReserveResult_INSUFFICIENT_FUNDS}, nil
 	case app.ParameterConflict:
 		return &walletv1.ReserveResponse{Result: walletv1.ReserveResult_PARAMETER_CONFLICT}, nil
