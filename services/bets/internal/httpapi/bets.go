@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/finelai/test-task-sportbook/internal/observability"
 	"github.com/google/uuid"
 )
 
@@ -139,6 +140,8 @@ func New(store Store) http.Handler {
 			_ = json.NewEncoder(w).Encode(map[string]string{"code": "unavailable", "message": "Service is temporarily unavailable"})
 			return
 		}
+		observability.SetBetID(r.Context(), bet.ID)
+		observability.Log(r.Context(), "bet read", "status", bet.Status)
 		response := map[string]string{"betId": bet.ID, "status": bet.Status, "amount": fmt.Sprintf("%d.%02d", bet.Amount/100, bet.Amount%100), "odds": fmt.Sprintf("%d.%02d", bet.Odds/100, bet.Odds%100)}
 		if bet.Status == "rejected" {
 			response["reason"] = bet.Reason
@@ -194,6 +197,9 @@ func New(store Store) http.Handler {
 			fail(503, "unavailable", "Service is temporarily unavailable")
 			return
 		}
+		observability.SetBetID(r.Context(), bet.ID)
+		observability.RememberBet(r.Context(), bet.ID)
+		observability.Log(r.Context(), "bet submitted", "status", bet.Status)
 		response := map[string]string{"betId": bet.ID, "status": bet.Status, "amount": fmt.Sprintf("%d.%02d", bet.Amount/100, bet.Amount%100), "odds": fmt.Sprintf("%d.%02d", bet.Odds/100, bet.Odds%100)}
 		if bet.Status == "rejected" {
 			response["reason"] = bet.Reason

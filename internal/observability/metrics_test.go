@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -98,4 +99,34 @@ func TestStreamingDoesNotBlockOtherMetrics(t *testing.T) {
 	}
 	close(release)
 	<-done
+}
+
+func TestLineSourceMetricsStartAbsentAndPreserveLastSuccess(t *testing.T) {
+	m := NewLine()
+	read := func() string {
+		w := httptest.NewRecorder()
+		m.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
+		return w.Body.String()
+	}
+	if strings.Contains(read(), `source="0"`) || strings.Contains(read(), `source="1"`) {
+		t.Fatal("unobserved sources must not have timestamps")
+	}
+	m.SourceUpdated(0, time.Unix(100, 0))
+	m.SourceUpdated(1, time.Unix(200, 0))
+	m.SourceUpdated(2, time.Unix(300, 0))
+	out := read()
+	for _, want := range []string{`line_source_last_success_timestamp_seconds{source="0"} 100`, `line_source_last_success_timestamp_seconds{source="1"} 200`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %s in %s", want, out)
+		}
+	}
+	if strings.Contains(out, `source="2"`) {
+		t.Fatal("unexpected source label")
+	}
+	// No source-0 update occurs while its producer is stopped: its timestamp stays 100.
+	m.SourceUpdated(1, time.Unix(250, 0))
+	out = read()
+	if !strings.Contains(out, `line_source_last_success_timestamp_seconds{source="0"} 100`) || !strings.Contains(out, `line_source_last_success_timestamp_seconds{source="1"} 250`) {
+		t.Fatal(out)
+	}
 }

@@ -19,6 +19,7 @@ import (
 )
 
 func main() {
+	observability.SetJSONLogger()
 	metrics := observability.New()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -35,7 +36,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(metrics.UnaryServerInterceptor()))
+	grpcServer := grpc.NewServer(grpc.ChainUnaryInterceptor(observability.UnaryServerLogging(), metrics.UnaryServerInterceptor()))
 	walletv1.RegisterWalletServiceServer(grpcServer, rpc.New(store))
 	go func() {
 		if err := grpcServer.Serve(listener); err != nil {
@@ -44,7 +45,7 @@ func main() {
 		}
 	}()
 	go func() { <-ctx.Done(); grpcServer.Stop() }()
-	server := &http.Server{Addr: ":8082", Handler: metrics.HTTP(httpapi.New(store)), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Addr: ":8082", Handler: observability.HTTPLogging(metrics.HTTP(httpapi.New(store))), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)

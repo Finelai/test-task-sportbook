@@ -1,7 +1,10 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
+	"github.com/finelai/test-task-sportbook/internal/observability"
+	"log/slog"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -50,5 +53,28 @@ func TestSubmitReturnsCanonicalAmountAndOdds(t *testing.T) {
 	New(s).ServeHTTP(w, req)
 	if w.Code != 202 || !strings.Contains(w.Body.String(), `"amount":"3.00"`) || !strings.Contains(w.Body.String(), `"odds":"2.10"`) {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+	}
+}
+
+func TestBetRequestCorrelationLogging(t *testing.T) {
+	var output bytes.Buffer
+	original := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
+	defer slog.SetDefault(original)
+	h := observability.HTTPLogging(New(&testStore{}))
+	req := httptest.NewRequest("POST", "/api/v1/bets", strings.NewReader(`{"offerId":"offer-secret","odds":"2.10","amount":"3.00"}`))
+	req.Header.Set("Idempotency-Key", "secret-key")
+	req.Header.Set("X-Request-ID", "request-123")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	for _, v := range []string{`"request_id":"request-123"`, `"bet_id":"bet-1"`} {
+		if !strings.Contains(output.String(), v) {
+			t.Errorf("missing %s in %s", v, output.String())
+		}
+	}
+	for _, v := range []string{"offer-secret", "secret-key", "3.00"} {
+		if strings.Contains(output.String(), v) {
+			t.Errorf("secret leaked to log: %s", v)
+		}
 	}
 }

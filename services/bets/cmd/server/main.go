@@ -32,6 +32,7 @@ func duration(name string, fallback time.Duration) time.Duration {
 	return d
 }
 func main() {
+	observability.SetJSONLogger()
 	metrics := observability.New()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -43,12 +44,12 @@ func main() {
 	if err = store.Migrate(ctx); err != nil {
 		log.Fatal(err)
 	}
-	line, err := grpc.NewClient(os.Getenv("LINE_GRPC_ADDR"), grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithUnaryInterceptor(metrics.UnaryClientInterceptor("line")))
+	line, err := grpc.NewClient(os.Getenv("LINE_GRPC_ADDR"), grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithChainUnaryInterceptor(observability.UnaryClientLogging("line"), metrics.UnaryClientInterceptor("line")))
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer func() { _ = line.Close() }()
-	wallet, err := grpc.NewClient(os.Getenv("WALLET_GRPC_ADDR"), grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithUnaryInterceptor(metrics.UnaryClientInterceptor("wallet")))
+	wallet, err := grpc.NewClient(os.Getenv("WALLET_GRPC_ADDR"), grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithChainUnaryInterceptor(observability.UnaryClientLogging("wallet"), metrics.UnaryClientInterceptor("wallet")))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func main() {
 		defer ticker.Stop()
 		for {
 			if err := worker.ProcessOne(ctx); err != nil && ctx.Err() == nil {
-				log.Printf("worker: %v", err)
+				observability.Log(ctx, "worker error")
 			}
 			select {
 			case <-ctx.Done():
@@ -72,7 +73,7 @@ func main() {
 	if addr == "" {
 		addr = ":8083"
 	}
-	server := &http.Server{Addr: addr, Handler: metrics.HTTP(httpapi.New(store)), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Addr: addr, Handler: observability.HTTPLogging(metrics.HTTP(httpapi.New(store))), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)

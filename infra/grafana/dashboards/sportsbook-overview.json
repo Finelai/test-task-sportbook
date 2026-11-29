@@ -53,7 +53,8 @@
       "options": {
         "colorMode": "background",
         "graphMode": "none"
-      }
+      },
+      "description": "Доступность Prometheus при опросе самого себя: 1 — опрос успешен, 0 — ошибка."
     },
     {
       "id": 2,
@@ -81,7 +82,8 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "description": "Доступность сбора метрик каждого сервиса: 1 — Prometheus успешно получает метрики, 0 — опрос не удался."
     },
     {
       "id": 3,
@@ -109,7 +111,8 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "description": "Общее число завершённых HTTP-запросов по каждому сервису с момента запуска. SSE, проверки здоровья и запросы метрик не учитываются. При перезапуске сервиса счётчик сбрасывается."
     },
     {
       "id": 4,
@@ -137,7 +140,8 @@
           "unit": "s"
         },
         "overrides": []
-      }
+      },
+      "description": "Средняя длительность завершённых HTTP-запросов каждого сервиса за последние 5 минут, в секундах. При отсутствии запросов показывается 0; доступность сбора проверяйте на панели Service scrape status."
     },
     {
       "id": 5,
@@ -165,7 +169,8 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "description": "Общее число завершённых gRPC-вызовов с момента запуска: серверных для Line и Wallet, клиентских для Bets. При перезапуске сервиса счётчик сбрасывается."
     },
     {
       "id": 6,
@@ -191,6 +196,67 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s"
+        },
+        "overrides": []
+      },
+      "description": "Средняя длительность завершённых gRPC-вызовов каждого сервиса за последние 5 минут, в секундах: серверных для Line и Wallet, клиентских для Bets. При отсутствии вызовов показывается 0; доступность сбора проверяйте на панели Service scrape status."
+    },
+    {
+      "id": 7,
+      "title": "Active Line SSE connections",
+      "description": "Текущее число подключённых потоков SSE.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "line_sse_connections",
+          "legendFormat": "Line",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Line source age",
+      "description": "Возраст последнего успешного обновления каждого источника. Источник без успешного обновления отсутствует в данных.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "time() - line_source_last_success_timestamp_seconds",
+          "legendFormat": "{{source}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
         },
         "overrides": []
       }

@@ -16,6 +16,8 @@ import (
 
 type Metrics struct {
 	registry       *prometheus.Registry
+	lineSSE        prometheus.Gauge
+	lineSource     *prometheus.GaugeVec
 	httpTotal      *prometheus.CounterVec
 	httpDuration   *prometheus.HistogramVec
 	serverTotal    *prometheus.CounterVec
@@ -35,6 +37,24 @@ func New() *Metrics {
 	m.registry.MustRegister(m.httpTotal, m.httpDuration, m.serverTotal, m.serverDuration, m.clientTotal, m.clientDuration)
 	return m
 }
+func NewLine() *Metrics {
+	m := New()
+	m.lineSSE = prometheus.NewGauge(prometheus.GaugeOpts{Name: "line_sse_connections", Help: "Number of active line SSE connections."})
+	m.lineSource = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "line_source_last_success_timestamp_seconds", Help: "Unix timestamp of the last successful update for each line source."}, []string{"source"})
+	m.registry.MustRegister(m.lineSSE, m.lineSource)
+	return m
+}
+
+func (m *Metrics) SourceUpdated(source int, at time.Time) {
+	if source == 0 || source == 1 {
+		m.lineSource.WithLabelValues(strconv.Itoa(source)).Set(float64(at.UnixNano()) / 1e9)
+	}
+}
+func (m *Metrics) SSEOpened() func() {
+	m.lineSSE.Inc()
+	return m.lineSSE.Dec
+}
+
 func (m *Metrics) Handler() http.Handler {
 	return promhttp.HandlerFor(m.registry, promhttp.HandlerOpts{})
 }
