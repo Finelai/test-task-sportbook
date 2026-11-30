@@ -56,6 +56,15 @@ export function validateReport(report) {
     seen.add(row.component);
   }
   if (seen.size !== 4) throw new Error('Missing coverage component');
+  if (report.crap !== undefined) {
+    const config = report.analysis?.crap;
+    if (!Array.isArray(report.crap) || !config || config.tool !== 'crapper' || !/^[0-9a-f]{40}$/.test(config.revision) || config.coverage !== 'existing' || !Array.isArray(config.scope) || config.scope.some(path => typeof path !== 'string' || !path)) throw new Error('Invalid CRAP metadata');
+    const arrays = [config.scope, config.excludes, config.webExtensions];
+    if (Object.keys(report.analysis).some(key => key !== 'crap') || Object.keys(config).some(key => !['tool', 'revision', 'scope', 'coverage', 'versions', 'excludes', 'webExtensions'].includes(key)) || arrays.some(value => !Array.isArray(value) || value.length === 0 || value.some(item => typeof item !== 'string' || !item)) || !config.versions || typeof config.versions !== 'object' || Array.isArray(config.versions) || Object.keys(config.versions).sort().join(',') !== 'edn-format,tree-sitter,tree-sitter-language-pack' || Object.values(config.versions).some(value => typeof value !== 'string' || !value)) throw new Error('Invalid CRAP metadata');
+    for (const row of report.crap) {
+      if (!row || ![...components, 'web'].includes(row.component) || typeof row.name !== 'string' || !row.name || typeof row.namespace !== 'string' || !row.namespace || !Number.isSafeInteger(row.complexity) || row.complexity < 1 || !Number.isFinite(row.coveragePct) || row.coveragePct < 0 || row.coveragePct > 100 || !Number.isFinite(row.score) || row.score < 0 || Object.keys(row).some(key => !['component', 'namespace', 'name', 'complexity', 'coveragePct', 'score'].includes(key))) throw new Error('Invalid CRAP entry');
+    }
+  } else if (report.analysis !== undefined) throw new Error('Unexpected analysis metadata');
   return report;
 }
 

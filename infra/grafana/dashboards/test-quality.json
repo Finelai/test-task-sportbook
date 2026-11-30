@@ -82,7 +82,7 @@
       "id": 1,
       "title": "Latest coverage",
       "type": "stat",
-      "description": "\u041f\u043e\u043a\u0440\u044b\u0442\u0438\u0435 unit-\u0442\u0435\u0441\u0442\u043e\u0432: Go \u2014 Statements, SPA \u2014 Lines. \u041d\u0443\u043b\u0435\u0432\u043e\u0439 \u0437\u043d\u0430\u043c\u0435\u043d\u0430\u0442\u0435\u043b\u044c \u043e\u0437\u043d\u0430\u0447\u0430\u0435\u0442 \u043e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0438\u0435 \u0434\u0430\u043d\u043d\u044b\u0445.",
+      "description": "Покрытие unit-тестов: Go — Statements, SPA — Lines. Нулевой знаменатель означает отсутствие данных.",
       "gridPos": {
         "h": 6,
         "w": 24,
@@ -131,7 +131,7 @@
       "id": 2,
       "title": "Coverage history",
       "type": "timeseries",
-      "description": "\u041f\u043e\u043a\u0440\u044b\u0442\u0438\u0435 unit-\u0442\u0435\u0441\u0442\u043e\u0432: Go \u2014 Statements, SPA \u2014 Lines. \u041d\u0443\u043b\u0435\u0432\u043e\u0439 \u0437\u043d\u0430\u043c\u0435\u043d\u0430\u0442\u0435\u043b\u044c \u043e\u0437\u043d\u0430\u0447\u0430\u0435\u0442 \u043e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0438\u0435 \u0434\u0430\u043d\u043d\u044b\u0445.",
+      "description": "Покрытие unit-тестов: Go — Statements, SPA — Lines. Нулевой знаменатель означает отсутствие данных.",
       "gridPos": {
         "h": 10,
         "w": 24,
@@ -169,7 +169,7 @@
       "id": 3,
       "title": "Coverage reports and revisions",
       "type": "table",
-      "description": "\u041f\u043e\u043a\u0440\u044b\u0442\u0438\u0435 unit-\u0442\u0435\u0441\u0442\u043e\u0432: Go \u2014 Statements, SPA \u2014 Lines. \u041d\u0443\u043b\u0435\u0432\u043e\u0439 \u0437\u043d\u0430\u043c\u0435\u043d\u0430\u0442\u0435\u043b\u044c \u043e\u0437\u043d\u0430\u0447\u0430\u0435\u0442 \u043e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0438\u0435 \u0434\u0430\u043d\u043d\u044b\u0445.",
+      "description": "Покрытие unit-тестов: Go — Statements, SPA — Lines. Нулевой знаменатель означает отсутствие данных.",
       "gridPos": {
         "h": 10,
         "w": 24,
@@ -201,6 +201,80 @@
       "options": {
         "showHeader": true
       }
+    },
+    {
+      "id": 4,
+      "title": "Top 10 functions by CRAP",
+      "description": "CRAP по функциям Go и TypeScript; Vue-компоненты не входят в анализ. Порог: CRAP ≥ 10.",
+      "type": "table",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "WITH latest AS (\n  SELECT DISTINCT ON (r.branch) r.* FROM test_quality_reports r\n  WHERE r.report ? 'crap' AND $__timeFilter(r.recorded_at) AND r.branch IN (${branch:sqlstring}) AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false)\n  ORDER BY r.branch, r.recorded_at DESC, r.run_id DESC\n)\nSELECT r.recorded_at AS \"time\", r.branch, r.revision AS \"SHA\", c->>'component' AS component,\n  c->>'namespace' AS namespace, c->>'name' AS name, (c->>'complexity')::integer AS complexity,\n  (c->>'coveragePct')::numeric AS \"coverage %\", (c->>'score')::numeric AS \"CRAP\"\nFROM latest r CROSS JOIN LATERAL jsonb_array_elements(r.report->'crap') c\nWHERE c->>'component' IN (${component:sqlstring})\nORDER BY (c->>'score')::numeric DESC, r.branch, namespace, name LIMIT 10",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 5,
+      "title": "Functions with CRAP ≥ 10",
+      "description": "CRAP по функциям Go и TypeScript; Vue-компоненты не входят в анализ. Порог: CRAP ≥ 10.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 36
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT r.recorded_at AS \"time\", r.branch || ' / ' || component.name AS metric,\n  (SELECT count(*) FROM jsonb_array_elements(r.report->'crap') c\n   WHERE c->>'component' = component.name AND (c->>'score')::numeric >= 10) AS \"functions\"\nFROM test_quality_reports r CROSS JOIN (VALUES ('line'), ('bets'), ('wallet'), ('web')) component(name)\nWHERE r.report ? 'crap' AND $__timeFilter(r.recorded_at) AND r.branch IN (${branch:sqlstring}) AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false) AND component.name IN (${component:sqlstring})\nORDER BY r.recorded_at, r.run_id",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }

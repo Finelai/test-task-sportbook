@@ -2,7 +2,7 @@ GOLANGCI_LINT_VERSION := v2.15.0
 GOLANGCI_LINT := .bin/golangci-lint-$(GOLANGCI_LINT_VERSION)
 export GOTOOLCHAIN ?= go$(shell cat .go-version)
 
-.PHONY: lint lint-go lint-web generate generate-sql generate-proto generate-openapi check-generated test test-coverage test-integration test-e2e install-hooks test-hooks import-perf-report import-quality-report build
+.PHONY: lint lint-go lint-web generate generate-sql generate-proto generate-openapi check-generated test test-coverage test-quality test-integration test-e2e install-hooks test-hooks import-perf-report import-quality-report build
 
 install-hooks:
 	git config --local core.hooksPath .githooks
@@ -79,6 +79,9 @@ test:
 
 test-coverage:
 	sh tools/test-quality/coverage.sh
+
+test-quality:
+	sh tools/test-quality/run.sh crap
 
 test-integration:
 	go test -tags=integration -count=1 ./...

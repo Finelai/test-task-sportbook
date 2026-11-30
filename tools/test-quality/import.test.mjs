@@ -19,3 +19,13 @@ test('rejects invalid reports before any database write', async () => {
   }
   assert.equal(writes, 0);
 });
+
+test('imports validated CRAP results while accepting older coverage-only reports', async () => {
+  const crap = { ...report, crap: [{ component: 'line', namespace: 'pkg', name: 'f', complexity: 2, coveragePct: 50, score: 2.5 }], analysis: { crap: { tool: 'crapper', revision: 'b'.repeat(40), scope: ['services/line'], coverage: 'existing', versions: { 'tree-sitter': '0.25.2', 'tree-sitter-language-pack': '1.28.0', 'edn-format': '0.7.5' }, excludes: ['generated'], webExtensions: ['.ts'] } } };
+  let count = 0;
+  const client = { query: async () => { count++; } };
+  await importReport(report, client);
+  await importReport(crap, client);
+  await assert.rejects(importReport({ ...crap, crap: [{ ...crap.crap[0], score: -1 }] }, client));
+  assert.equal(count, 2);
+});

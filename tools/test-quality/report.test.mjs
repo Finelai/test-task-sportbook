@@ -33,3 +33,12 @@ test('validates report metadata and coverage bounds', () => {
     assert.throws(() => validateReport({ ...report, ...change }));
   }
 });
+
+test('validates optional CRAP results and analysis metadata', () => {
+  const row = { component: 'line', namespace: 'example.line', name: 'Price', complexity: 5, coveragePct: 45.0, score: 9.1594 };
+  const report = { version: 1, runId: 'run', revision: 'a'.repeat(40), branch: 'main', recordedAt: '2026-11-30T10:00:00.000Z', dirty: false, coverage: summarizeCoverage(go, lcov), crap: [row], analysis: { crap: { tool: 'crapper', revision: 'b'.repeat(40), scope: ['services/line', 'services/bets', 'services/wallet', 'apps/web/src'], coverage: 'existing', versions: { 'tree-sitter': '0.25.2', 'tree-sitter-language-pack': '1.28.0', 'edn-format': '0.7.5' }, excludes: ['generated'], webExtensions: ['.ts'] } } };
+  assert.doesNotThrow(() => validateReport(report));
+  for (const value of [{ ...row, score: -1 }, { ...row, coveragePct: 101 }, { ...row, complexity: 1.5 }, { ...row, component: 'other' }]) assert.throws(() => validateReport({ ...report, crap: [value] }));
+  assert.throws(() => validateReport({ ...report, analysis: undefined }));
+  assert.throws(() => validateReport({ ...report, analysis: { crap: { ...report.analysis.crap, versions: null } } }));
+});

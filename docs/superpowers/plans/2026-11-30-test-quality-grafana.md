@@ -89,7 +89,7 @@
 
 **Коммит после приёмки** — `feat(test-quality): report function crap scores`.
 
-- [ ] Закрепить crapper и настроить `crapper --use-existing-coverage` в чистом снимке с Go-профилем и LCOV в ожидаемых путях. Сохранять из `.metrics/crap.edn` записи `{component, namespace, name, complexity, coveragePct, score}`.
+- [ ] Запускать закреплённый crapper в Docker-образе без локального Python и настроить `crapper --use-existing-coverage` в чистом снимке с Go-профилем и LCOV в ожидаемых путях. Сохранять из `.metrics/crap.edn` записи `{component, namespace, name, complexity, coveragePct, score}`.
 - [ ] Добавить `crap` в `make test-quality`, обработку EDN через парсер и валидацию. Добавить в Grafana топ-10 функций последнего прогона и динамику числа функций с `score ≥ 10` по компонентам.
 - [ ] **Проверка агента.** На малом наборе сверить пути Go и LCOV на известных покрытых функциях. Проверить сохранение дробных значений и отказ при отсутствующем профиле или повреждённом EDN. По фиксированному JSON с `9.99` и `10` в счётчик должна попасть одна функция.
 - [ ] **Ручная приёмка пользователя.** Выполнить `QUALITY_REPORT_PATH=artifacts/test-quality/crap.json sh tools/test-quality/run.sh crap` и импортировать этот JSON через `make import-quality-report`. Для одной функции сверить имя, сложность, покрытие и CRAP в JSON и таблице Grafana. При сравнении с формулой учитывать точность вывода инструмента.
