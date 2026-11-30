@@ -1,0 +1,429 @@
+{
+  "uid": "test-quality",
+  "title": "Test quality",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "branch",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "build-metrics"
+        },
+        "query": "SELECT DISTINCT branch AS __text, branch AS __value FROM test_quality_reports ORDER BY 1",
+        "definition": "SELECT DISTINCT branch AS __text, branch AS __value FROM test_quality_reports ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "component",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "build-metrics"
+        },
+        "query": "SELECT component AS __text, component AS __value FROM (VALUES ('line'), ('bets'), ('wallet'), ('web')) AS components(component) ORDER BY 1",
+        "definition": "SELECT component AS __text, component AS __value FROM (VALUES ('line'), ('bets'), ('wallet'), ('web')) AS components(component) ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "include_dirty",
+        "label": "Include dirty runs",
+        "type": "custom",
+        "query": "false,true",
+        "current": {
+          "selected": true,
+          "text": "false",
+          "value": "false"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "false",
+            "value": "false"
+          },
+          {
+            "selected": false,
+            "text": "true",
+            "value": "true"
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Latest coverage",
+      "type": "stat",
+      "description": "Покрытие unit-тестов: Go — Statements, SPA — Lines. Нулевой знаменатель означает отсутствие данных.",
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT DISTINCT ON (c->>'component') c->>'component' || ' (' || CASE c->>'unit' WHEN 'statements' THEN 'Statements' ELSE 'Lines' END || ')' AS metric,\n  100.0 * (c->>'covered')::numeric / NULLIF((c->>'total')::numeric, 0) AS coverage\nFROM test_quality_reports r\nCROSS JOIN LATERAL jsonb_array_elements(r.report->'coverage') AS c\nWHERE $__timeFilter(r.recorded_at)\n  AND r.branch IN (${branch:sqlstring})\n  AND c->>'component' IN (${component:sqlstring})\n  AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false)\nORDER BY c->>'component', r.recorded_at DESC, r.run_id DESC",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Coverage history",
+      "type": "timeseries",
+      "description": "Покрытие unit-тестов: Go — Statements, SPA — Lines. Нулевой знаменатель означает отсутствие данных.",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT r.recorded_at AS \"time\", c->>'component' || ' (' || CASE c->>'unit' WHEN 'statements' THEN 'Statements' ELSE 'Lines' END || ')' AS metric,\n  100.0 * (c->>'covered')::numeric / NULLIF((c->>'total')::numeric, 0) AS coverage\nFROM test_quality_reports r\nCROSS JOIN LATERAL jsonb_array_elements(r.report->'coverage') AS c\nWHERE $__timeFilter(r.recorded_at)\n  AND r.branch IN (${branch:sqlstring})\n  AND c->>'component' IN (${component:sqlstring})\n  AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false)\nORDER BY r.recorded_at, r.run_id",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "title": "Coverage reports and revisions",
+      "type": "table",
+      "description": "Покрытие unit-тестов: Go — Statements, SPA — Lines. Нулевой знаменатель означает отсутствие данных.",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT r.recorded_at AS \"time\", r.branch, r.revision AS \"SHA\", r.run_id, (r.report->>'dirty')::boolean AS dirty,\n  c->>'component' AS component, c->>'unit' AS unit, (c->>'covered')::bigint AS covered, (c->>'total')::bigint AS total,\n  100.0 * (c->>'covered')::numeric / NULLIF((c->>'total')::numeric, 0) AS \"coverage %\"\nFROM test_quality_reports r\nCROSS JOIN LATERAL jsonb_array_elements(r.report->'coverage') AS c\nWHERE $__timeFilter(r.recorded_at)\n  AND r.branch IN (${branch:sqlstring})\n  AND c->>'component' IN (${component:sqlstring})\n  AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false)\nORDER BY r.recorded_at DESC, r.run_id, component",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 4,
+      "title": "Top 10 functions by CRAP",
+      "description": "CRAP по функциям Go и TypeScript; Vue-компоненты не входят в анализ. Порог: CRAP ≥ 10.",
+      "type": "table",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "WITH latest AS (\n  SELECT DISTINCT ON (r.branch) r.* FROM test_quality_reports r\n  WHERE r.report ? 'crap' AND $__timeFilter(r.recorded_at) AND r.branch IN (${branch:sqlstring}) AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false)\n  ORDER BY r.branch, r.recorded_at DESC, r.run_id DESC\n)\nSELECT r.recorded_at AS \"time\", r.branch, r.revision AS \"SHA\", c->>'component' AS component,\n  c->>'namespace' AS namespace, c->>'name' AS name, (c->>'complexity')::integer AS complexity,\n  (c->>'coveragePct')::numeric AS \"coverage %\", (c->>'score')::numeric AS \"CRAP\"\nFROM latest r CROSS JOIN LATERAL jsonb_array_elements(r.report->'crap') c\nWHERE c->>'component' IN (${component:sqlstring})\nORDER BY (c->>'score')::numeric DESC, r.branch, namespace, name LIMIT 10",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 5,
+      "title": "Functions with CRAP ≥ 10",
+      "description": "CRAP по функциям Go и TypeScript; Vue-компоненты не входят в анализ. Порог: CRAP ≥ 10.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 36
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT r.recorded_at AS \"time\", r.branch || ' / ' || component.name AS metric,\n  (SELECT count(*) FROM jsonb_array_elements(r.report->'crap') c\n   WHERE c->>'component' = component.name AND (c->>'score')::numeric >= 10) AS \"functions\"\nFROM test_quality_reports r CROSS JOIN (VALUES ('line'), ('bets'), ('wallet'), ('web')) component(name)\nWHERE r.report ? 'crap' AND $__timeFilter(r.recorded_at) AND r.branch IN (${branch:sqlstring}) AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false) AND component.name IN (${component:sqlstring})\nORDER BY r.recorded_at, r.run_id",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "title": "Mutation score history",
+      "description": "Mutation Score: killed / (killed + survived); uncovered не входит в знаменатель. Анализируются только файлы, перечисленные в таблице. Таймауты и ошибки компиляции мутаций считаются killed.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT r.recorded_at AS \"time\", r.branch || ' / ' || (m->>'component') AS metric,\n  100.0 * (m->>'killed')::numeric / NULLIF((m->>'killed')::numeric + (m->>'survived')::numeric, 0) AS \"Mutation Score\"\nFROM test_quality_reports r CROSS JOIN LATERAL jsonb_array_elements(r.report->'mutation') m\nWHERE r.report ? 'mutation' AND $__timeFilter(r.recorded_at) AND r.branch IN (${branch:sqlstring}) AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false) AND m->>'component' IN (${component:sqlstring})\nORDER BY r.recorded_at, r.run_id",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 7,
+      "title": "Latest mutation counts and scope",
+      "description": "Mutation Score: killed / (killed + survived); uncovered не входит в знаменатель. Анализируются только файлы, перечисленные в таблице. Таймауты и ошибки компиляции мутаций считаются killed.",
+      "type": "table",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 56
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT DISTINCT ON (r.branch, m->>'component') r.recorded_at AS \"time\", r.branch, r.revision AS \"SHA\", m->>'component' AS component,\n (m->>'killed')::bigint AS killed, (m->>'survived')::bigint AS survived, (m->>'uncovered')::bigint AS uncovered,\n 100.0 * (m->>'killed')::numeric / NULLIF((m->>'killed')::numeric + (m->>'survived')::numeric, 0) AS \"Mutation Score %\",\n r.report->'analysis'->'mutation'->'scope'->(m->>'component') AS \"analyzed files\"\nFROM test_quality_reports r CROSS JOIN LATERAL jsonb_array_elements(r.report->'mutation') m\nWHERE r.report ? 'mutation' AND $__timeFilter(r.recorded_at) AND r.branch IN (${branch:sqlstring}) AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false) AND m->>'component' IN (${component:sqlstring})\nORDER BY r.branch, m->>'component', r.recorded_at DESC, r.run_id DESC",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 8,
+      "title": "Duplicate candidate history",
+      "description": "Кандидаты в дубли Go и TypeScript с похожестью от 0,80; число обозначает сходство пары, а не долю дублирования проекта. Фильтр компонента учитывает обе стороны.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 66
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT r.recorded_at AS \"time\", r.branch AS metric,\n (SELECT count(*) FROM jsonb_array_elements(r.report->'duplication') d WHERE (d->>'score')::numeric >= 0.80 AND EXISTS (SELECT 1 FROM (VALUES ('line','services/line/'), ('bets','services/bets/'), ('wallet','services/wallet/'), ('web','apps/web/src/')) AS c(name, prefix)\n WHERE c.name IN (${component:sqlstring}) AND (d->'left'->>'file' LIKE c.prefix || '%' OR d->'right'->>'file' LIKE c.prefix || '%'))) AS pairs\nFROM test_quality_reports r WHERE r.report ? 'duplication' AND $__timeFilter(r.recorded_at) AND r.branch IN (${branch:sqlstring}) AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false)\nORDER BY r.recorded_at, r.run_id",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 9,
+      "title": "Top duplicate candidates",
+      "description": "Кандидаты в дубли Go и TypeScript с похожестью от 0,80; число обозначает сходство пары, а не долю дублирования проекта. Фильтр компонента учитывает обе стороны.",
+      "type": "table",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 76
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "WITH latest AS (SELECT DISTINCT ON (r.branch) r.* FROM test_quality_reports r WHERE r.report ? 'duplication' AND $__timeFilter(r.recorded_at) AND r.branch IN (${branch:sqlstring}) AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false) ORDER BY r.branch, r.recorded_at DESC, r.run_id DESC)\nSELECT r.recorded_at AS \"time\", r.branch, r.revision AS \"SHA\", d->>'language' AS language, (d->>'score')::numeric AS score,\n d->'left'->>'file' AS left_file, (d->'left'->>'startLine')::integer AS left_start, (d->'left'->>'endLine')::integer AS left_end,\n d->'right'->>'file' AS right_file, (d->'right'->>'startLine')::integer AS right_start, (d->'right'->>'endLine')::integer AS right_end\nFROM latest r CROSS JOIN LATERAL jsonb_array_elements(r.report->'duplication') d\nWHERE (d->>'score')::numeric >= 0.80 AND EXISTS (SELECT 1 FROM (VALUES ('line','services/line/'), ('bets','services/bets/'), ('wallet','services/wallet/'), ('web','apps/web/src/')) AS c(name, prefix)\n WHERE c.name IN (${component:sqlstring}) AND (d->'left'->>'file' LIKE c.prefix || '%' OR d->'right'->>'file' LIKE c.prefix || '%'))\nORDER BY (d->>'score')::numeric DESC, left_file, left_start, right_file, right_start LIMIT 10",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    }
+  ]
+}

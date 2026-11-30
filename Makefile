@@ -2,7 +2,7 @@ GOLANGCI_LINT_VERSION := v2.15.0
 GOLANGCI_LINT := .bin/golangci-lint-$(GOLANGCI_LINT_VERSION)
 export GOTOOLCHAIN ?= go$(shell cat .go-version)
 
-.PHONY: lint lint-go lint-web generate generate-sql generate-proto generate-openapi check-generated test test-integration test-e2e install-hooks test-hooks import-perf-report build
+.PHONY: lint lint-go lint-web generate generate-sql generate-proto generate-openapi check-generated test test-coverage test-quality test-mutation test-integration test-e2e install-hooks test-hooks import-perf-report import-quality-report build
 
 install-hooks:
 	git config --local core.hooksPath .githooks
@@ -77,6 +77,15 @@ test:
 	npm --prefix apps/web test
 	npm --prefix apps/web run test:unit
 
+test-coverage:
+	sh tools/test-quality/coverage.sh
+
+test-quality:
+	sh tools/test-quality/run.sh all
+
+test-mutation:
+	sh tools/test-quality/run.sh mutation
+
 test-integration:
 	go test -tags=integration -count=1 ./...
 
@@ -90,5 +99,12 @@ import-perf-report:
 	@test -f "$(REPORT)" || { echo 'Report file does not exist' >&2; exit 1; }
 	docker compose --profile tools run --rm -T --build perf-import - < "$(REPORT)"
 
+import-quality-report:
+	@test -n "$(REPORT)" || { echo 'Set REPORT to the path of a JSON report' >&2; exit 1; }
+	@test -f "$(REPORT)" || { echo 'Report file does not exist' >&2; exit 1; }
+	docker compose --profile tools run --rm -T --build quality-import - < "$(REPORT)"
+
 build:
 	sh tools/perf/build.sh
+	sh tools/test-quality/run.sh all
+	$(MAKE) import-quality-report REPORT="$${QUALITY_REPORT_PATH:-artifacts/test-quality/report.json}"

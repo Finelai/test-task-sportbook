@@ -1,0 +1,6 @@
+edn-format==0.7.5
+ply==3.11
+pyRFC3339==2.1.2
+pytz==2026.6
+tree-sitter==0.25.2
+tree-sitter-language-pack==1.28.0

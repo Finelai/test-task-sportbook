@@ -21,3 +21,11 @@ test-results/
 
 # Generated performance reports
 /artifacts/performance/
+
+# Generated coverage and quality reports
+/artifacts/coverage/
+/artifacts/test-quality/
+
+# Python analysis cache
+__pycache__/
+*.pyc

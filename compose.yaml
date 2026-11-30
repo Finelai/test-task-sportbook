@@ -16,6 +16,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/10-sportsbook.sh:ro
       - ./infra/postgres/002_build_metrics.sql:/etc/sportsbook/002-build-metrics.sql:ro
+      - ./infra/postgres/003_test_quality.sql:/etc/sportsbook/003-test-quality.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
@@ -52,6 +53,20 @@ services:
       PGPASSWORD: ${BUILD_METRICS_DB_PASSWORD:-build_metrics}
       PGDATABASE: build_metrics
       BUILD_METRICS_DATABASE_URL: ${BUILD_METRICS_DATABASE_URL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  quality-import:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: tools/test-quality/Dockerfile
+    environment:
+      PGHOST: postgres
+      PGUSER: build_metrics
+      PGPASSWORD: ${BUILD_METRICS_DB_PASSWORD:-build_metrics}
+      PGDATABASE: build_metrics
     depends_on:
       postgres:
         condition: service_healthy
