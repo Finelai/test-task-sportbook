@@ -153,6 +153,20 @@ func (q *Queries) InsertCreditJournal(ctx context.Context, arg InsertCreditJourn
 	return err
 }
 
+const insertReleaseJournal = `-- name: InsertReleaseJournal :exec
+INSERT INTO wallet_journal (player_id, operation, amount) VALUES ($1, 'release', $2)
+`
+
+type InsertReleaseJournalParams struct {
+	PlayerID string
+	Amount   int64
+}
+
+func (q *Queries) InsertReleaseJournal(ctx context.Context, arg InsertReleaseJournalParams) error {
+	_, err := q.db.Exec(ctx, insertReleaseJournal, arg.PlayerID, arg.Amount)
+	return err
+}
+
 const insertReserve = `-- name: InsertReserve :exec
 INSERT INTO wallet_reserves (bet_id, player_id, amount, result, state)
 VALUES ($1, $2, $3, $4,
@@ -290,6 +304,30 @@ UPDATE wallet_reserves SET state = 'captured' WHERE bet_id = $1
 
 func (q *Queries) MarkReserveCaptured(ctx context.Context, betID string) error {
 	_, err := q.db.Exec(ctx, markReserveCaptured, betID)
+	return err
+}
+
+const markReserveReleased = `-- name: MarkReserveReleased :exec
+UPDATE wallet_reserves SET state = 'released' WHERE bet_id = $1
+`
+
+func (q *Queries) MarkReserveReleased(ctx context.Context, betID string) error {
+	_, err := q.db.Exec(ctx, markReserveReleased, betID)
+	return err
+}
+
+const releaseWalletAmount = `-- name: ReleaseWalletAmount :exec
+UPDATE wallets SET reserved = reserved - $1, available = available + $1
+WHERE player_id = $2
+`
+
+type ReleaseWalletAmountParams struct {
+	Amount   int64
+	PlayerID string
+}
+
+func (q *Queries) ReleaseWalletAmount(ctx context.Context, arg ReleaseWalletAmountParams) error {
+	_, err := q.db.Exec(ctx, releaseWalletAmount, arg.Amount, arg.PlayerID)
 	return err
 }
 

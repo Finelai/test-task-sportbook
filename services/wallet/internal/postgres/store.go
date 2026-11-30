@@ -218,33 +218,35 @@ func (s *Store) Release(ctx context.Context, bet, player string) (app.ReleaseRes
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, bet); err != nil {
+	queries := db.New(tx)
+	if err = queries.LockBet(ctx, bet); err != nil {
 		return 0, err
 	}
-	var owner, result string
-	err = tx.QueryRow(ctx, `SELECT player_id,result FROM wallet_reserves WHERE bet_id=$1`, bet).Scan(&owner, &result)
+	previous, err := queries.GetReserve(ctx, bet)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, app.ErrReserveNotFound
 	}
 	if err != nil {
 		return 0, err
 	}
-	if owner != player {
+	if previous.PlayerID != player {
 		return app.ReleaseParameterConflict, nil
 	}
-	if result != "reserved" {
+	if previous.Result != "reserved" {
 		return 0, app.ErrReserveNotFound
 	}
-	var available, reserved int64
-	if err = tx.QueryRow(ctx, `SELECT available,reserved FROM wallets WHERE player_id=$1 FOR UPDATE`, owner).Scan(&available, &reserved); err != nil {
+	wallet, err := queries.LockWallet(ctx, previous.PlayerID)
+	if err != nil {
 		return 0, err
 	}
-	var amount int64
-	var state string
-	if err = tx.QueryRow(ctx, `SELECT amount,state FROM wallet_reserves WHERE bet_id=$1 FOR UPDATE`, bet).Scan(&amount, &state); err != nil {
+	reserve, err := queries.LockReserve(ctx, bet)
+	if err != nil {
 		return 0, err
 	}
-	switch state {
+	if !reserve.State.Valid {
+		return 0, errors.New("invalid reserve state")
+	}
+	switch reserve.State.String {
 	case "released":
 		return app.Released, nil
 	case "captured":
@@ -253,16 +255,16 @@ func (s *Store) Release(ctx context.Context, bet, player string) (app.ReleaseRes
 	default:
 		return 0, errors.New("invalid reserve state")
 	}
-	if reserved < amount || available > math.MaxInt64-amount {
+	if wallet.Reserved < reserve.Amount || wallet.Available > math.MaxInt64-reserve.Amount {
 		return 0, errors.New("invalid wallet balance")
 	}
-	if _, err = tx.Exec(ctx, `UPDATE wallets SET reserved=reserved-$2,available=available+$2 WHERE player_id=$1`, owner, amount); err != nil {
+	if err = queries.ReleaseWalletAmount(ctx, db.ReleaseWalletAmountParams{PlayerID: previous.PlayerID, Amount: reserve.Amount}); err != nil {
 		return 0, err
 	}
-	if _, err = tx.Exec(ctx, `UPDATE wallet_reserves SET state='released' WHERE bet_id=$1`, bet); err != nil {
+	if err = queries.MarkReserveReleased(ctx, bet); err != nil {
 		return 0, err
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO wallet_journal(player_id,operation,amount) VALUES ($1,'release',$2)`, owner, amount); err != nil {
+	if err = queries.InsertReleaseJournal(ctx, db.InsertReleaseJournalParams{PlayerID: previous.PlayerID, Amount: reserve.Amount}); err != nil {
 		return 0, err
 	}
 	if err = tx.Commit(ctx); err != nil {

@@ -81,9 +81,9 @@
 
 **Коммит после приёмки** — `refactor(generation): generate wallet release queries`.
 
-- [ ] Перенести запросы `Store.Release` в SQL и использовать `db.New(tx)`. Сохранить порядок блокировок этапа 6. Переход в `released`, возврат в доступный остаток и запись журнала выполняются в одной транзакции.
-- [ ] Выполнить `make generate-sql` и полный набор `go test -tags=integration -count=1 ./services/wallet/...`, включая тесты состояний резерва и истории.
-- [ ] На свежем стенде воспроизвести пополнение и списание этапа 6. Создать `manual-bet-2` на `2.00` по README, дважды вызвать `Release` и получить `RELEASED` оба раза. Остатки в Swagger — `7.00 / 0.00`. `Release` для списанного `manual-bet-1` даёт `ALREADY_CAPTURED`, а `Capture` для освобождённого `manual-bet-2` даёт `ALREADY_RELEASED`.
+- [x] Перенести запросы `Store.Release` в SQL и использовать `db.New(tx)`. Сохранить порядок блокировок этапа 6. Переход в `released`, возврат в доступный остаток и запись журнала выполняются в одной транзакции.
+- [x] Выполнить `make generate-sql` и полный набор `go test -tags=integration -count=1 ./services/wallet/...`, включая тесты состояний резерва и истории.
+- [x] На свежем стенде воспроизвести пополнение и списание этапа 6. Создать `manual-bet-2` на `2.00` по README, дважды вызвать `Release` и получить `RELEASED` оба раза. Остатки в Swagger — `7.00 / 0.00`. `Release` для списанного `manual-bet-1` даёт `ALREADY_CAPTURED`, а `Capture` для освобождённого `manual-bet-2` даёт `ALREADY_RELEASED`.
 
 ## Этап 8. Разделить генерацию контрактов и унифицировать проверку CI
 
