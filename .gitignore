@@ -21,3 +21,7 @@ test-results/
 
 # Generated performance reports
 /artifacts/performance/
+
+# Generated coverage and quality reports
+/artifacts/coverage/
+/artifacts/test-quality/

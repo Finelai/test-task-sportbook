@@ -1,0 +1,70 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const components = ['line', 'bets', 'wallet'];
+const excluded = /(?:^|\/)(?:internal\/postgres\/db|contracts\/generated|shared\/api\/generated|integration)(?:\/|$)|(?:_test\.go|\.test\.ts|\.d\.ts)$/;
+
+export function summarizeCoverage(goProfile, lcov) {
+  const result = components.map(component => ({ component, unit: 'statements', covered: 0, total: 0 }));
+  const lines = goProfile.trim().split(/\r?\n/);
+  if (!/^mode: (set|count|atomic)$/.test(lines.shift() ?? '') || !lines.length) throw new Error('Empty or invalid Go profile');
+  let blocks = 0;
+  for (const line of lines) {
+    const match = /^(\S+):\d+\.\d+,\d+\.\d+ (\d+) (\d+)$/.exec(line);
+    if (!match) throw new Error('Invalid Go profile block');
+    const [, file, statements, count] = match;
+    const component = components.find(name => file.includes(`/services/${name}/`));
+    if (!component || excluded.test(file)) continue;
+    const row = result.find(item => item.component === component);
+    row.total += Number(statements);
+    if (Number(count) > 0) row.covered += Number(statements);
+    blocks++;
+  }
+  if (!blocks) throw new Error('Empty Go coverage');
+  const web = { component: 'web', unit: 'lines', covered: 0, total: 0 };
+  let file, total, covered, records = 0;
+  for (const line of lcov.split(/\r?\n/)) {
+    if (line.startsWith('SF:')) {
+      if (file !== undefined) throw new Error('Invalid LCOV record');
+      file = line.slice(3); total = undefined; covered = undefined;
+    } else if (line.startsWith('LF:')) {
+      if (file === undefined || total !== undefined || !/^\d+$/.test(line.slice(3))) throw new Error('Invalid LCOV total');
+      total = Number(line.slice(3));
+    } else if (line.startsWith('LH:')) {
+      if (file === undefined || covered !== undefined || !/^\d+$/.test(line.slice(3))) throw new Error('Invalid LCOV covered');
+      covered = Number(line.slice(3));
+    } else if (line === 'end_of_record') {
+      if (file === undefined || total === undefined || covered === undefined || covered > total) throw new Error('Invalid LCOV record');
+      const normalized = file.replaceAll('\\', '/');
+      if (/(?:^|\/)src\//.test(normalized) && /\.(ts|vue)$/.test(normalized) && !excluded.test(normalized)) {
+        web.total += total; web.covered += covered; records++;
+      }
+      file = undefined;
+    }
+  }
+  if (file !== undefined || !records) throw new Error('Empty or incomplete LCOV');
+  return [...result, web];
+}
+
+export function validateReport(report) {
+  if (!report || report.version !== 1 || typeof report.runId !== 'string' || !report.runId.trim() || !/^[0-9a-f]{40}$/.test(report.revision) || typeof report.branch !== 'string' || !report.branch.trim() || typeof report.recordedAt !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(report.recordedAt) || !Number.isFinite(Date.parse(report.recordedAt)) || typeof report.dirty !== 'boolean' || !Array.isArray(report.coverage)) throw new Error('Invalid report metadata');
+  const seen = new Set();
+  for (const row of report.coverage) {
+    if (!row || ![...components, 'web'].includes(row.component) || seen.has(row.component) || row.unit !== (row.component === 'web' ? 'lines' : 'statements') || !Number.isSafeInteger(row.covered) || !Number.isSafeInteger(row.total) || row.covered < 0 || row.covered > row.total) throw new Error('Invalid coverage');
+    seen.add(row.component);
+  }
+  if (seen.size !== 4) throw new Error('Missing coverage component');
+  return report;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+    const branch = process.env.QUALITY_BRANCH || git('branch', '--show-current');
+    if (!branch) throw new Error('Set QUALITY_BRANCH when HEAD is detached');
+    const report = validateReport({ version: 1, runId: process.env.QUALITY_RUN_ID || (process.env.GITHUB_RUN_ID && process.env.GITHUB_RUN_ATTEMPT ? `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}` : randomUUID()), revision: git('rev-parse', 'HEAD'), branch, recordedAt: new Date().toISOString(), dirty: Boolean(git('status', '--porcelain', '--untracked-files=normal')), coverage: summarizeCoverage(readFileSync(process.argv[2], 'utf8'), readFileSync(process.argv[3], 'utf8')) });
+    writeFileSync(process.argv[4], `${JSON.stringify(report, null, 2)}\n`);
+  } catch (error) { console.error(error.message); process.exitCode = 1; }
+}
