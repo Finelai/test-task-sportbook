@@ -80,7 +80,24 @@ export function validateReport(report) {
     }
     if (selected.size !== 4) throw new Error('Missing mutation component');
   }
-  if (report.analysis !== undefined && (!report.analysis || typeof report.analysis !== 'object' || Array.isArray(report.analysis) || Object.keys(report.analysis).some(key => !['crap', 'mutation'].includes(key)) || Boolean(report.analysis.crap) !== (report.crap !== undefined) || Boolean(report.analysis.mutation) !== (report.mutation !== undefined))) throw new Error('Unexpected analysis metadata');
+  if (report.duplication !== undefined) {
+    const config = report.analysis?.duplication;
+    if (!Array.isArray(report.duplication) || !config || config.tool !== 'dryer' || !/^[0-9a-f]{40}$/.test(config.revision) || config.threshold !== 0.8 || config.minLines !== 4 || config.minNodes !== 20 || !Array.isArray(config.scope) || !config.scope.length || config.scope.some(path => typeof path !== 'string' || !path) || !Array.isArray(config.excludes) || !config.excludes.length || config.excludes.some(path => typeof path !== 'string' || !path) || Object.keys(config).some(key => !['tool', 'revision', 'scope', 'threshold', 'minLines', 'minNodes', 'excludes'].includes(key))) throw new Error('Invalid duplication metadata');
+    const pairs = new Set();
+    for (const row of report.duplication) {
+      if (!row || !['go', 'typescript'].includes(row.language) || !Number.isFinite(row.score) || row.score < 0 || row.score > 1 || Object.keys(row).some(key => !['language', 'score', 'left', 'right'].includes(key))) throw new Error('Invalid duplicate candidate');
+      const positions = [row.left, row.right].map(side => {
+        if (!side || typeof side.file !== 'string' || !Number.isSafeInteger(side.startLine) || !Number.isSafeInteger(side.endLine) || side.startLine < 1 || side.endLine < side.startLine || Object.keys(side).some(key => !['file', 'startLine', 'endLine'].includes(key)) || !/^(services\/(line|bets|wallet)\/.*\.go|apps\/web\/src\/.*\.ts)$/.test(side.file) || side.file.split('/').some(part => ['..', '.', 'integration', 'generated', 'generator', 'generators', 'codegen', 'node_modules'].includes(part)) || /\/internal\/postgres\/db\//.test(side.file) || /(_test\.go|\.test\.ts|\.d\.ts)$/.test(side.file) || side.file.split('/').at(-1).startsWith('generate_') || side.file.split('/').at(-1).startsWith('generator_') || !side.file.endsWith(row.language === 'go' ? '.go' : '.ts')) throw new Error('Invalid duplicate location');
+        return side;
+      });
+      const [left, right] = positions;
+      const order = left.file < right.file ? -1 : left.file > right.file ? 1 : left.startLine - right.startLine || left.endLine - right.endLine;
+      const key = JSON.stringify([row.language, left.file, left.startLine, left.endLine, right.file, right.startLine, right.endLine]);
+      if (order >= 0 || pairs.has(key)) throw new Error('Unordered or duplicate candidate');
+      pairs.add(key);
+    }
+  }
+  if (report.analysis !== undefined && (!report.analysis || typeof report.analysis !== 'object' || Array.isArray(report.analysis) || Object.keys(report.analysis).some(key => !['crap', 'mutation', 'duplication'].includes(key)) || Boolean(report.analysis.crap) !== (report.crap !== undefined) || Boolean(report.analysis.mutation) !== (report.mutation !== undefined) || Boolean(report.analysis.duplication) !== (report.duplication !== undefined))) throw new Error('Unexpected analysis metadata');
   return report;
 }
 

@@ -350,6 +350,80 @@
       "options": {
         "showHeader": true
       }
+    },
+    {
+      "id": 8,
+      "title": "Duplicate candidate history",
+      "description": "Кандидаты в дубли Go и TypeScript с похожестью от 0,80; число обозначает сходство пары, а не долю дублирования проекта. Фильтр компонента учитывает обе стороны.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 66
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT r.recorded_at AS \"time\", r.branch AS metric,\n (SELECT count(*) FROM jsonb_array_elements(r.report->'duplication') d WHERE (d->>'score')::numeric >= 0.80 AND EXISTS (SELECT 1 FROM (VALUES ('line','services/line/'), ('bets','services/bets/'), ('wallet','services/wallet/'), ('web','apps/web/src/')) AS c(name, prefix)\n WHERE c.name IN (${component:sqlstring}) AND (d->'left'->>'file' LIKE c.prefix || '%' OR d->'right'->>'file' LIKE c.prefix || '%'))) AS pairs\nFROM test_quality_reports r WHERE r.report ? 'duplication' AND $__timeFilter(r.recorded_at) AND r.branch IN (${branch:sqlstring}) AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false)\nORDER BY r.recorded_at, r.run_id",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 9,
+      "title": "Top duplicate candidates",
+      "description": "Кандидаты в дубли Go и TypeScript с похожестью от 0,80; число обозначает сходство пары, а не долю дублирования проекта. Фильтр компонента учитывает обе стороны.",
+      "type": "table",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 76
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "WITH latest AS (SELECT DISTINCT ON (r.branch) r.* FROM test_quality_reports r WHERE r.report ? 'duplication' AND $__timeFilter(r.recorded_at) AND r.branch IN (${branch:sqlstring}) AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false) ORDER BY r.branch, r.recorded_at DESC, r.run_id DESC)\nSELECT r.recorded_at AS \"time\", r.branch, r.revision AS \"SHA\", d->>'language' AS language, (d->>'score')::numeric AS score,\n d->'left'->>'file' AS left_file, (d->'left'->>'startLine')::integer AS left_start, (d->'left'->>'endLine')::integer AS left_end,\n d->'right'->>'file' AS right_file, (d->'right'->>'startLine')::integer AS right_start, (d->'right'->>'endLine')::integer AS right_end\nFROM latest r CROSS JOIN LATERAL jsonb_array_elements(r.report->'duplication') d\nWHERE (d->>'score')::numeric >= 0.80 AND EXISTS (SELECT 1 FROM (VALUES ('line','services/line/'), ('bets','services/bets/'), ('wallet','services/wallet/'), ('web','apps/web/src/')) AS c(name, prefix)\n WHERE c.name IN (${component:sqlstring}) AND (d->'left'->>'file' LIKE c.prefix || '%' OR d->'right'->>'file' LIKE c.prefix || '%'))\nORDER BY (d->>'score')::numeric DESC, left_file, left_start, right_file, right_start LIMIT 10",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
     }
   ]
 }

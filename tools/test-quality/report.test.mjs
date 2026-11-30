@@ -51,3 +51,13 @@ test('validates mutation counts and their recorded configuration', () => {
   for (const rows of [[], [{ ...mutation[0], killed: -1 }], [...mutation, mutation[0]], mutation.map(row => ({ ...row, survived: 0.5 }))]) assert.throws(() => validateReport({ ...report, mutation: rows }));
   assert.throws(() => validateReport({ ...report, analysis: undefined }));
 });
+
+test('validates ordered unique duplication candidates and their settings', () => {
+  const pair = { language: 'go', score: 0.8, left: { file: 'services/bets/a.go', startLine: 1, endLine: 5 }, right: { file: 'services/line/b.go', startLine: 3, endLine: 8 } };
+  const config = { tool: 'dryer', revision: 'd'.repeat(40), scope: ['services/line', 'services/bets', 'services/wallet', 'apps/web/src'], threshold: 0.8, minLines: 4, minNodes: 20, excludes: ['integration', 'generated'] };
+  const report = { version: 1, runId: 'run', revision: 'a'.repeat(40), branch: 'main', recordedAt: '2026-11-30T10:00:00.000Z', dirty: false, coverage: summarizeCoverage(go, lcov), duplication: [pair], analysis: { duplication: config } };
+  assert.doesNotThrow(() => validateReport(report));
+  assert.doesNotThrow(() => validateReport({ ...report, duplication: [] }));
+  for (const candidates of [[pair, pair], [{ ...pair, score: 1.1 }], [{ ...pair, left: pair.right, right: pair.left }], [{ ...pair, left: { ...pair.left, file: 'services/bets/internal/postgres/db/x.go' } }]]) assert.throws(() => validateReport({ ...report, duplication: candidates }));
+  assert.throws(() => validateReport({ ...report, analysis: undefined }));
+});

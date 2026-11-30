@@ -39,3 +39,13 @@ test('imports mutation results and rejects invalid counts before writing', async
   await assert.rejects(importReport({ ...report, mutation: [{ ...mutation[0], killed: -1 }, ...mutation.slice(1)], analysis }, client));
   assert.equal(writes, 1);
 });
+
+test('imports duplication candidates and rejects malformed coordinates before writing', async () => {
+  const duplication = [{ language: 'go', score: 0.8, left: { file: 'services/bets/a.go', startLine: 1, endLine: 5 }, right: { file: 'services/line/b.go', startLine: 3, endLine: 8 } }];
+  const analysis = { duplication: { tool: 'dryer', revision: 'd'.repeat(40), scope: ['services/line', 'services/bets', 'services/wallet', 'apps/web/src'], threshold: 0.8, minLines: 4, minNodes: 20, excludes: ['generated'] } };
+  let writes = 0;
+  const client = { query: async () => { writes++; } };
+  await importReport({ ...report, duplication, analysis }, client);
+  await assert.rejects(importReport({ ...report, duplication: [{ ...duplication[0], right: { ...duplication[0].right, startLine: 0 } }], analysis }, client));
+  assert.equal(writes, 1);
+});

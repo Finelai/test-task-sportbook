@@ -6,7 +6,8 @@ FROM python:3.12.14-slim
 
 ARG CRAPPER_SHA
 ARG MUTATOR_SHA
-ENV PYTHONPATH=/opt/mutator/src:/opt/crapper/src \
+ARG DRYER_SHA
+ENV PYTHONPATH=/opt/dryer/src:/opt/mutator/src:/opt/crapper/src \
     PATH=/usr/local/go/bin:/usr/local/bin:$PATH \
     GOMODCACHE=/opt/go-modcache \
     GOCACHE=/tmp/go-cache \
@@ -33,6 +34,14 @@ RUN test -n "$MUTATOR_SHA" \
     && test "$(git -C /opt/mutator rev-parse HEAD)" = "$MUTATOR_SHA" \
     && rm -rf /opt/mutator/.git
 
+RUN test -n "$DRYER_SHA" \
+    && git init -q /opt/dryer \
+    && git -C /opt/dryer remote add origin https://github.com/unclebob/dryer.git \
+    && git -C /opt/dryer fetch -q --depth 1 origin "$DRYER_SHA" \
+    && git -C /opt/dryer checkout -q --detach FETCH_HEAD \
+    && test "$(git -C /opt/dryer rev-parse HEAD)" = "$DRYER_SHA" \
+    && rm -rf /opt/dryer/.git
+
 COPY --from=go /usr/local/go /usr/local/go
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
@@ -48,6 +57,6 @@ COPY tools/test-quality/requirements.lock /opt/requirements.lock
 RUN pip install --no-cache-dir -r /opt/requirements.lock \
     && python -c 'from tree_sitter_language_pack import download; download(["go", "typescript"])' \
     && chmod -R a+rX /opt/quality-cache /opt/crapper
-COPY tools/test-quality/crap.py tools/test-quality/mutation.py /opt/
+COPY tools/test-quality/crap.py tools/test-quality/mutation.py tools/test-quality/duplication.py /opt/
 WORKDIR /work
 ENTRYPOINT ["python", "/opt/crap.py"]
