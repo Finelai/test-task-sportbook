@@ -1,0 +1,206 @@
+{
+  "uid": "test-quality",
+  "title": "Test quality",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "branch",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "build-metrics"
+        },
+        "query": "SELECT DISTINCT branch AS __text, branch AS __value FROM test_quality_reports ORDER BY 1",
+        "definition": "SELECT DISTINCT branch AS __text, branch AS __value FROM test_quality_reports ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "component",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "build-metrics"
+        },
+        "query": "SELECT component AS __text, component AS __value FROM (VALUES ('line'), ('bets'), ('wallet'), ('web')) AS components(component) ORDER BY 1",
+        "definition": "SELECT component AS __text, component AS __value FROM (VALUES ('line'), ('bets'), ('wallet'), ('web')) AS components(component) ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "include_dirty",
+        "label": "Include dirty runs",
+        "type": "custom",
+        "query": "false,true",
+        "current": {
+          "selected": true,
+          "text": "false",
+          "value": "false"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "false",
+            "value": "false"
+          },
+          {
+            "selected": false,
+            "text": "true",
+            "value": "true"
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Latest coverage",
+      "type": "stat",
+      "description": "\u041f\u043e\u043a\u0440\u044b\u0442\u0438\u0435 unit-\u0442\u0435\u0441\u0442\u043e\u0432: Go \u2014 Statements, SPA \u2014 Lines. \u041d\u0443\u043b\u0435\u0432\u043e\u0439 \u0437\u043d\u0430\u043c\u0435\u043d\u0430\u0442\u0435\u043b\u044c \u043e\u0437\u043d\u0430\u0447\u0430\u0435\u0442 \u043e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0438\u0435 \u0434\u0430\u043d\u043d\u044b\u0445.",
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT DISTINCT ON (c->>'component') c->>'component' || ' (' || CASE c->>'unit' WHEN 'statements' THEN 'Statements' ELSE 'Lines' END || ')' AS metric,\n  100.0 * (c->>'covered')::numeric / NULLIF((c->>'total')::numeric, 0) AS coverage\nFROM test_quality_reports r\nCROSS JOIN LATERAL jsonb_array_elements(r.report->'coverage') AS c\nWHERE $__timeFilter(r.recorded_at)\n  AND r.branch IN (${branch:sqlstring})\n  AND c->>'component' IN (${component:sqlstring})\n  AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false)\nORDER BY c->>'component', r.recorded_at DESC, r.run_id DESC",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Coverage history",
+      "type": "timeseries",
+      "description": "\u041f\u043e\u043a\u0440\u044b\u0442\u0438\u0435 unit-\u0442\u0435\u0441\u0442\u043e\u0432: Go \u2014 Statements, SPA \u2014 Lines. \u041d\u0443\u043b\u0435\u0432\u043e\u0439 \u0437\u043d\u0430\u043c\u0435\u043d\u0430\u0442\u0435\u043b\u044c \u043e\u0437\u043d\u0430\u0447\u0430\u0435\u0442 \u043e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0438\u0435 \u0434\u0430\u043d\u043d\u044b\u0445.",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT r.recorded_at AS \"time\", c->>'component' || ' (' || CASE c->>'unit' WHEN 'statements' THEN 'Statements' ELSE 'Lines' END || ')' AS metric,\n  100.0 * (c->>'covered')::numeric / NULLIF((c->>'total')::numeric, 0) AS coverage\nFROM test_quality_reports r\nCROSS JOIN LATERAL jsonb_array_elements(r.report->'coverage') AS c\nWHERE $__timeFilter(r.recorded_at)\n  AND r.branch IN (${branch:sqlstring})\n  AND c->>'component' IN (${component:sqlstring})\n  AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false)\nORDER BY r.recorded_at, r.run_id",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "title": "Coverage reports and revisions",
+      "type": "table",
+      "description": "\u041f\u043e\u043a\u0440\u044b\u0442\u0438\u0435 unit-\u0442\u0435\u0441\u0442\u043e\u0432: Go \u2014 Statements, SPA \u2014 Lines. \u041d\u0443\u043b\u0435\u0432\u043e\u0439 \u0437\u043d\u0430\u043c\u0435\u043d\u0430\u0442\u0435\u043b\u044c \u043e\u0437\u043d\u0430\u0447\u0430\u0435\u0442 \u043e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0438\u0435 \u0434\u0430\u043d\u043d\u044b\u0445.",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT r.recorded_at AS \"time\", r.branch, r.revision AS \"SHA\", r.run_id, (r.report->>'dirty')::boolean AS dirty,\n  c->>'component' AS component, c->>'unit' AS unit, (c->>'covered')::bigint AS covered, (c->>'total')::bigint AS total,\n  100.0 * (c->>'covered')::numeric / NULLIF((c->>'total')::numeric, 0) AS \"coverage %\"\nFROM test_quality_reports r\nCROSS JOIN LATERAL jsonb_array_elements(r.report->'coverage') AS c\nWHERE $__timeFilter(r.recorded_at)\n  AND r.branch IN (${branch:sqlstring})\n  AND c->>'component' IN (${component:sqlstring})\n  AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false)\nORDER BY r.recorded_at DESC, r.run_id, component",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    }
+  ]
+}
