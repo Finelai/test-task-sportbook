@@ -2,7 +2,13 @@ name: Check
 
 on:
   push:
+    branches:
+      - master
   pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -19,7 +25,7 @@ jobs:
         run: sh tools/git-hooks/check-branch-name.sh "$BRANCH_NAME"
 
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -43,7 +49,7 @@ jobs:
       - run: make test-e2e
 
   performance:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:17.7-alpine
