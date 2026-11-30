@@ -275,6 +275,81 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 6,
+      "title": "Mutation score history",
+      "description": "Mutation Score: killed / (killed + survived); uncovered не входит в знаменатель. Анализируются только файлы, перечисленные в таблице. Таймауты и ошибки компиляции мутаций считаются killed.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT r.recorded_at AS \"time\", r.branch || ' / ' || (m->>'component') AS metric,\n  100.0 * (m->>'killed')::numeric / NULLIF((m->>'killed')::numeric + (m->>'survived')::numeric, 0) AS \"Mutation Score\"\nFROM test_quality_reports r CROSS JOIN LATERAL jsonb_array_elements(r.report->'mutation') m\nWHERE r.report ? 'mutation' AND $__timeFilter(r.recorded_at) AND r.branch IN (${branch:sqlstring}) AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false) AND m->>'component' IN (${component:sqlstring})\nORDER BY r.recorded_at, r.run_id",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 7,
+      "title": "Latest mutation counts and scope",
+      "description": "Mutation Score: killed / (killed + survived); uncovered не входит в знаменатель. Анализируются только файлы, перечисленные в таблице. Таймауты и ошибки компиляции мутаций считаются killed.",
+      "type": "table",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 56
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT DISTINCT ON (r.branch, m->>'component') r.recorded_at AS \"time\", r.branch, r.revision AS \"SHA\", m->>'component' AS component,\n (m->>'killed')::bigint AS killed, (m->>'survived')::bigint AS survived, (m->>'uncovered')::bigint AS uncovered,\n 100.0 * (m->>'killed')::numeric / NULLIF((m->>'killed')::numeric + (m->>'survived')::numeric, 0) AS \"Mutation Score %\",\n r.report->'analysis'->'mutation'->'scope'->(m->>'component') AS \"analyzed files\"\nFROM test_quality_reports r CROSS JOIN LATERAL jsonb_array_elements(r.report->'mutation') m\nWHERE r.report ? 'mutation' AND $__timeFilter(r.recorded_at) AND r.branch IN (${branch:sqlstring}) AND (${include_dirty:sqlstring} = 'true' OR (r.report->>'dirty')::boolean = false) AND m->>'component' IN (${component:sqlstring})\nORDER BY r.branch, m->>'component', r.recorded_at DESC, r.run_id DESC",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
     }
   ]
 }

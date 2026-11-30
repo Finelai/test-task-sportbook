@@ -29,3 +29,13 @@ test('imports validated CRAP results while accepting older coverage-only reports
   await assert.rejects(importReport({ ...crap, crap: [{ ...crap.crap[0], score: -1 }] }, client));
   assert.equal(count, 2);
 });
+
+test('imports mutation results and rejects invalid counts before writing', async () => {
+  const mutation = ['line', 'bets', 'wallet', 'web'].map(component => ({ component, killed: 3, survived: 1, uncovered: 2 }));
+  const analysis = { mutation: { tool: 'mutator', revision: 'c'.repeat(40), scope: { line: ['services/line/a.go'], bets: ['services/bets/b.go'], wallet: ['services/wallet/c.go'], web: ['apps/web/src/a.ts'] }, coverage: 'existing', maxWorkers: 2, webTestCommand: 'cd apps/web && npm run test:unit -- --config vitest.mutation.config.ts' } };
+  let writes = 0;
+  const client = { query: async () => { writes++; } };
+  await importReport({ ...report, mutation, analysis }, client);
+  await assert.rejects(importReport({ ...report, mutation: [{ ...mutation[0], killed: -1 }, ...mutation.slice(1)], analysis }, client));
+  assert.equal(writes, 1);
+});

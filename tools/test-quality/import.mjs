@@ -4,7 +4,7 @@ import { validateReport } from './report.mjs';
 
 function validateImport(report) {
   validateReport(report);
-  const allowed = new Set(['version', 'runId', 'revision', 'branch', 'recordedAt', 'dirty', 'coverage', 'crap', 'analysis']);
+  const allowed = new Set(['version', 'runId', 'revision', 'branch', 'recordedAt', 'dirty', 'coverage', 'crap', 'mutation', 'analysis']);
   if (Object.keys(report).some(key => !allowed.has(key))) throw new Error('Unsupported report field');
   if (report.coverage.some(row => Object.keys(row).some(key => !['component', 'unit', 'covered', 'total'].includes(key)))) throw new Error('Unsupported coverage field');
 }

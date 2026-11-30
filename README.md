@@ -142,3 +142,11 @@ Bets принимает `offerId`, `odds`, `amount` и заголовок `Idemp
 Автор определял порядок работ и проводил ручную проверку сервисов. Codex помогал детализировать план, писать код и автоматические тесты, настраивать проверки и готовить README.
 
 От первого коммита до завершения `Release` прошло около 2 часов 37 минут по истории Git. Точное активное время отдельно не замерено.
+
+## Покрытие и мутационное тестирование
+
+`make test-coverage` сохраняет покрытие unit-тестов в `artifacts/coverage/report.json`. `make test-mutation` собирает покрытие и мутации в `artifacts/test-quality/report.json`; `make test-quality` также добавляет CRAP. Для пути к результату можно задать `QUALITY_REPORT_PATH`. Для запуска нужны Docker, Go и Node.js версий из файлов проекта и зависимости SPA (`npm ci --prefix apps/web`). Анализаторы и запуск тестов мутаций выполняются в отдельном образе на временном снимке исходников; сборка образа требует сеть. Прогон может быть длительным.
+
+Область Mutator зафиксирована в `tools/test-quality/versions.env`: `services/line/internal/domain/pricing.go`, `services/bets/internal/app/worker.go`, `services/wallet/internal/httpapi/wallet.go`, `apps/web/src/shared/lib/money.ts` и `apps/web/src/shared/lib/operation.ts`. Для Go выполняются тесты пакета, для TypeScript — полный набор `npm run test:unit` с отдельной конфигурацией Vitest для доступа к файлам снимка. Список файлов и настройки сохраняются в отчёте и отображаются в таблице Grafana. `killed` включает мутации, вызвавшие ошибку компиляции или таймаут; `uncovered` не входит в знаменатель Mutation Score. Выжившие мутации сохраняются в отчёте и не считаются ошибкой запуска.
+
+Чтобы загрузить отчёт на локальный стенд, выполните `make import-quality-report REPORT=artifacts/test-quality/report.json` и откройте `http://localhost:3000/d/test-quality`. По умолчанию дашборд скрывает отчёты, полученные при локальных незакоммиченных изменениях; для просмотра включите `Include dirty runs`.

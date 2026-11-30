@@ -1,9 +1,17 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { validateReport } from './report.mjs';
 
-const [coveragePath, crapPath, revision, outputPath] = process.argv.slice(2);
+const [coveragePath, outputPath, crapPath, crapRevision, mutationPath, mutationRevision, line, bets, wallet, web] = process.argv.slice(2);
 const report = JSON.parse(readFileSync(coveragePath, 'utf8'));
-report.crap = JSON.parse(readFileSync(crapPath, 'utf8'));
-report.analysis = { crap: { tool: 'crapper', revision, scope: ['services/line', 'services/bets', 'services/wallet', 'apps/web/src'], coverage: 'existing', versions: { 'tree-sitter': '0.25.2', 'tree-sitter-language-pack': '1.28.0', 'edn-format': '0.7.5' }, excludes: ['integration', 'internal/postgres/db', 'generated', '*_test.go', '*.test.ts', '*.d.ts'], webExtensions: ['.ts'] } };
+const analysis = {};
+if (crapPath !== '-') {
+  report.crap = JSON.parse(readFileSync(crapPath, 'utf8'));
+  analysis.crap = { tool: 'crapper', revision: crapRevision, scope: ['services/line', 'services/bets', 'services/wallet', 'apps/web/src'], coverage: 'existing', versions: { 'tree-sitter': '0.25.2', 'tree-sitter-language-pack': '1.28.0', 'edn-format': '0.7.5' }, excludes: ['integration', 'internal/postgres/db', 'generated', '*_test.go', '*.test.ts', '*.d.ts'], webExtensions: ['.ts'] };
+}
+if (mutationPath !== '-') {
+  report.mutation = JSON.parse(readFileSync(mutationPath, 'utf8'));
+  analysis.mutation = { tool: 'mutator', revision: mutationRevision, crapperRevision: crapRevision, scope: { line: line.split(' '), bets: bets.split(' '), wallet: wallet.split(' '), web: web.split(' ') }, coverage: 'existing', maxWorkers: 2, webTestCommand: 'cd apps/web && npm run test:unit -- --config vitest.mutation.config.ts' };
+}
+report.analysis = analysis;
 validateReport(report);
 writeFileSync(outputPath, `${JSON.stringify(report, null, 2)}\n`);

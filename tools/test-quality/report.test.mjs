@@ -42,3 +42,12 @@ test('validates optional CRAP results and analysis metadata', () => {
   assert.throws(() => validateReport({ ...report, analysis: undefined }));
   assert.throws(() => validateReport({ ...report, analysis: { crap: { ...report.analysis.crap, versions: null } } }));
 });
+
+test('validates mutation counts and their recorded configuration', () => {
+  const mutation = ['line', 'bets', 'wallet', 'web'].map(component => ({ component, killed: 3, survived: 1, uncovered: 2 }));
+  const config = { tool: 'mutator', revision: 'c'.repeat(40), scope: { line: ['services/line/a.go'], bets: ['services/bets/b.go'], wallet: ['services/wallet/c.go'], web: ['apps/web/src/a.ts'] }, coverage: 'existing', maxWorkers: 2, webTestCommand: 'cd apps/web && npm run test:unit -- --config vitest.mutation.config.ts' };
+  const report = { version: 1, runId: 'run', revision: 'a'.repeat(40), branch: 'main', recordedAt: '2026-11-30T10:00:00.000Z', dirty: false, coverage: summarizeCoverage(go, lcov), mutation, analysis: { mutation: config } };
+  assert.doesNotThrow(() => validateReport(report));
+  for (const rows of [[], [{ ...mutation[0], killed: -1 }], [...mutation, mutation[0]], mutation.map(row => ({ ...row, survived: 0.5 }))]) assert.throws(() => validateReport({ ...report, mutation: rows }));
+  assert.throws(() => validateReport({ ...report, analysis: undefined }));
+});
