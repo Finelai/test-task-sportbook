@@ -11,14 +11,50 @@ services:
       WALLET_DB_PASSWORD: ${WALLET_DB_PASSWORD:-wallet}
       BETS_DB_PASSWORD: ${BETS_DB_PASSWORD:-bets}
       BUILD_METRICS_DB_PASSWORD: ${BUILD_METRICS_DB_PASSWORD:-build_metrics}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-grafana_metrics}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/10-sportsbook.sh:ro
+      - ./infra/postgres/002_build_metrics.sql:/etc/sportsbook/002-build-metrics.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 3s
       retries: 12
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: sportsbook
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-grafana_metrics}
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+  perf-import:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: tools/perf/Dockerfile
+    environment:
+      PGHOST: postgres
+      PGUSER: build_metrics
+      PGPASSWORD: ${BUILD_METRICS_DB_PASSWORD:-build_metrics}
+      PGDATABASE: build_metrics
+      BUILD_METRICS_DATABASE_URL: ${BUILD_METRICS_DATABASE_URL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   swagger-ui:
     image: swaggerapi/swagger-ui:v5.30.3

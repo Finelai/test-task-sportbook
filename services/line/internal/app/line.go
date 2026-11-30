@@ -51,7 +51,12 @@ type Config struct {
 
 func DefaultConfig() Config { return Config{MaxOddsDifferenceHundredths: 50, OfferTTL: time.Minute} }
 
+type SourceObserver interface {
+	SourceUpdated(int, time.Time)
+}
+
 type Service struct {
+	observer    SourceObserver
 	config      Config
 	store       Store
 	mu          sync.Mutex
@@ -63,7 +68,11 @@ func New(store Store) *Service {
 }
 
 func NewWithConfig(store Store, config Config) *Service {
-	return &Service{store: store, config: config, subscribers: make(map[*Subscription]struct{})}
+	return NewWithObserver(store, config, nil)
+}
+
+func NewWithObserver(store Store, config Config, observer SourceObserver) *Service {
+	return &Service{store: store, config: config, observer: observer, subscribers: make(map[*Subscription]struct{})}
 }
 
 var teams = [8][2]string{{"Arsenal", "Chelsea"}, {"Liverpool", "Everton"}, {"Barcelona", "Valencia"}, {"Real Madrid", "Sevilla"}, {"Bayern", "Dortmund"}, {"Milan", "Inter"}, {"Ajax", "PSV"}, {"Porto", "Benfica"}}
@@ -84,6 +93,9 @@ func (s *Service) Generate(ctx context.Context, source int, now time.Time, seed 
 		return nil
 	})
 	if err == nil {
+		if s.observer != nil {
+			s.observer.SourceUpdated(source, now)
+		}
 		s.broadcast(events)
 	}
 	return err

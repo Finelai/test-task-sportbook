@@ -9,6 +9,7 @@ import (
 
 	linev1 "github.com/finelai/test-task-sportbook/contracts/generated/line/v1"
 	walletv1 "github.com/finelai/test-task-sportbook/contracts/generated/wallet/v1"
+	"github.com/finelai/test-task-sportbook/internal/observability"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -51,6 +52,9 @@ func (w *Worker) ProcessOne(ctx context.Context) error {
 	if err != nil || job == nil {
 		return err
 	}
+	ctx = observability.BetContext(ctx, job.ID)
+	observability.Log(ctx, "bet processing started", "stage", job.Stage, "status", job.Status)
+	defer func() { observability.Log(ctx, "bet processing finished", "stage", job.Stage, "status", job.Status) }()
 	call, cancel := context.WithTimeout(ctx, w.cfg.Deadline)
 	defer cancel()
 	switch job.Stage {

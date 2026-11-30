@@ -148,6 +148,24 @@ func (q *Queries) ListBets(ctx context.Context, arg ListBetsParams) ([]ListBetsR
 	return items, nil
 }
 
+const pendingStats = `-- name: PendingStats :one
+SELECT count(*)::bigint AS pending_count,
+       COALESCE(GREATEST(EXTRACT(EPOCH FROM (now() - min(created_at))), 0), 0)::double precision AS oldest_age_seconds
+FROM bets WHERE status = 'pending'
+`
+
+type PendingStatsRow struct {
+	PendingCount     int64
+	OldestAgeSeconds float64
+}
+
+func (q *Queries) PendingStats(ctx context.Context) (PendingStatsRow, error) {
+	row := q.db.QueryRow(ctx, pendingStats)
+	var i PendingStatsRow
+	err := row.Scan(&i.PendingCount, &i.OldestAgeSeconds)
+	return i, err
+}
+
 const retryBet = `-- name: RetryBet :execrows
 UPDATE bets SET attempts = attempts + 1,
     next_attempt_at = now() + $1::bigint * interval '1 microsecond',

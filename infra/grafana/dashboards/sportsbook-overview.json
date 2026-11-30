@@ -1,0 +1,415 @@
+{
+  "uid": "sportsbook-overview",
+  "title": "Sportsbook overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Prometheus up",
+      "type": "stat",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "up{job=\"prometheus\"}",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "description": "Доступность Prometheus при опросе самого себя: 1 — опрос успешен, 0 — ошибка."
+    },
+    {
+      "id": 2,
+      "title": "Service scrape status",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "up{job=~\"line|wallet|bets\"}",
+          "legendFormat": "{{job}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Доступность сбора метрик каждого сервиса: 1 — Prometheus успешно получает метрики, 0 — опрос не удался."
+    },
+    {
+      "id": 3,
+      "title": "Completed HTTP requests",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (job) (http_requests_total) or (sum by (job) (up{job=~\"line|wallet|bets\"}) * 0)",
+          "legendFormat": "{{job}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Общее число завершённых HTTP-запросов по каждому сервису с момента запуска. SSE, проверки здоровья и запросы метрик не учитываются. При перезапуске сервиса счётчик сбрасывается."
+    },
+    {
+      "id": 4,
+      "title": "HTTP mean duration (seconds)",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (job) (rate(http_request_duration_seconds_sum[5m])) / clamp_min(sum by (job) (rate(http_request_duration_seconds_count[5m])), 1e-9) or (sum by (job) (up{job=~\"line|wallet|bets\"}) * 0)",
+          "legendFormat": "{{job}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "description": "Средняя длительность завершённых HTTP-запросов каждого сервиса за последние 5 минут, в секундах. При отсутствии запросов показывается 0; доступность сбора проверяйте на панели Service scrape status."
+    },
+    {
+      "id": 5,
+      "title": "Completed gRPC requests",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (job) (grpc_server_requests_total or grpc_client_requests_total) or (sum by (job) (up{job=~\"line|wallet|bets\"}) * 0)",
+          "legendFormat": "{{job}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Общее число завершённых gRPC-вызовов с момента запуска: серверных для Line и Wallet, клиентских для Bets. При перезапуске сервиса счётчик сбрасывается."
+    },
+    {
+      "id": 6,
+      "title": "gRPC mean duration (seconds)",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (job) (rate(grpc_server_request_duration_seconds_sum[5m]) or rate(grpc_client_request_duration_seconds_sum[5m])) / clamp_min(sum by (job) (rate(grpc_server_request_duration_seconds_count[5m]) or rate(grpc_client_request_duration_seconds_count[5m])), 1e-9) or (sum by (job) (up{job=~\"line|wallet|bets\"}) * 0)",
+          "legendFormat": "{{job}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "description": "Средняя длительность завершённых gRPC-вызовов каждого сервиса за последние 5 минут, в секундах: серверных для Line и Wallet, клиентских для Bets. При отсутствии вызовов показывается 0; доступность сбора проверяйте на панели Service scrape status."
+    },
+    {
+      "id": 7,
+      "title": "Active Line SSE connections",
+      "description": "Текущее число подключённых потоков SSE.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "line_sse_connections",
+          "legendFormat": "Line",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Line source age",
+      "description": "Возраст последнего успешного обновления каждого источника. Источник без успешного обновления отсутствует в данных.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "time() - line_source_last_success_timestamp_seconds",
+          "legendFormat": "{{source}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Pending bets",
+      "description": "Количество ставок со статусом pending в БД Bets. При ошибке сбора значение отсутствует; смотрите Bets pending collection error.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 40
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "bets_pending_count",
+          "legendFormat": "Pending bets",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "title": "Oldest pending bet age",
+      "description": "Возраст старейшей pending-ставки в секундах; при пустой очереди равен 0. При ошибке сбора значение отсутствует.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 40
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "bets_pending_oldest_age_seconds",
+          "legendFormat": "Oldest pending bet age",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "title": "Bets pending collection error",
+      "description": "0 — очередь успешно прочитана из БД; 1 — ошибка, тайм-аут или параллельный сбор. При 1 данные очереди не выдаются.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 48
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "bets_pending_collection_error",
+          "legendFormat": "Bets pending collection error",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "title": "Wallet reserve calls by result",
+      "description": "Количество вызовов резервирования по результату: reserved, insufficient_funds и error. Повторы включены, после перезапуска счётчики сбрасываются.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 48
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (result) (wallet_reserve_calls_total)",
+          "legendFormat": "{{result}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "title": "Wallet credit calls by result",
+      "description": "Количество вызовов пополнения по результату success или error. Повторы включены, после перезапуска счётчики сбрасываются.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 56
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (result) (wallet_credit_calls_total)",
+          "legendFormat": "{{result}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

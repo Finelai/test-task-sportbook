@@ -1,0 +1,115 @@
+{
+  "uid": "build-performance",
+  "title": "Build performance",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "FCP and LCP",
+      "description": "Медианные значения FCP и LCP отчёта сборки в миллисекундах.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT recorded_at AS \"time\", fcp_ms AS \"FCP\", lcp_ms AS \"LCP\" FROM build_metrics WHERE $__timeFilter(recorded_at) ORDER BY recorded_at",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Initial JS and CSS sizes",
+      "description": "Объёмы начальных JS и CSS в байтах, включая gzip-версии; каждая точка соответствует отчёту.",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT recorded_at AS \"time\", initial_js_bytes AS \"JS\", initial_css_bytes AS \"CSS\", initial_js_gzip_bytes AS \"JS gzip\", initial_css_gzip_bytes AS \"CSS gzip\" FROM build_metrics WHERE $__timeFilter(recorded_at) ORDER BY recorded_at",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Build reports",
+      "description": "История импортированных отчётов со всеми полями.",
+      "type": "table",
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT recorded_at AS \"time\", build_id, revision, recorded_at_rfc3339, profile, fcp_ms, lcp_ms, initial_js_bytes, initial_css_bytes, initial_js_gzip_bytes, initial_css_gzip_bytes FROM build_metrics WHERE $__timeFilter(recorded_at) ORDER BY recorded_at DESC LIMIT 200",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

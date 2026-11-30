@@ -179,7 +179,11 @@ func TestRecoverAfterProcessRestart(t *testing.T) {
 					break
 				}
 				if state == "rejected" {
-					t.Fatalf("unexpected rejection after %s", target)
+					var reason string
+					if err := f.db.QueryRow(ctx, "SELECT reason FROM bets WHERE id=$1", bet.ID).Scan(&reason); err != nil {
+						t.Fatal(err)
+					}
+					t.Fatalf("unexpected rejection after %s: %s", target, reason)
 				}
 				time.Sleep(20 * time.Millisecond)
 			}

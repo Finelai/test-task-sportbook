@@ -2,7 +2,7 @@ GOLANGCI_LINT_VERSION := v2.15.0
 GOLANGCI_LINT := .bin/golangci-lint-$(GOLANGCI_LINT_VERSION)
 export GOTOOLCHAIN ?= go$(shell cat .go-version)
 
-.PHONY: lint lint-go lint-web generate test test-integration test-e2e install-hooks test-hooks
+.PHONY: lint lint-go lint-web generate test test-integration test-e2e install-hooks test-hooks import-perf-report build
 
 install-hooks:
 	git config --local core.hooksPath .githooks
@@ -64,3 +64,12 @@ test-integration:
 test-e2e:
 	docker compose build
 	npm --prefix apps/web run test:e2e
+
+# REPORT points to a local JSON report; the importer runs inside the Compose network.
+import-perf-report:
+	@test -n "$(REPORT)" || { echo 'Set REPORT to the path of a JSON report' >&2; exit 1; }
+	@test -f "$(REPORT)" || { echo 'Report file does not exist' >&2; exit 1; }
+	docker compose --profile tools run --rm -T --build perf-import - < "$(REPORT)"
+
+build:
+	sh tools/perf/build.sh

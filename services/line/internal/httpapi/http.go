@@ -14,7 +14,13 @@ import (
 
 type readiness interface{ Ready(context.Context) error }
 
+type sseObserver interface{ SSEOpened() func() }
+
 func New(service *app.Service, db readiness) http.Handler {
+	return NewWithObserver(service, db, nil)
+}
+
+func NewWithObserver(service *app.Service, db readiness, observer sseObserver) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
@@ -89,6 +95,9 @@ func New(service *app.Service, db readiness) http.Handler {
 			return
 		}
 		defer sub.Close()
+		if observer != nil {
+			defer observer.SSEOpened()()
+		}
 		flusher, ok := w.(http.Flusher)
 		if !ok {
 			http.Error(w, "streaming unavailable", http.StatusInternalServerError)

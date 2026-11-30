@@ -26,7 +26,15 @@ async function docker(...args: string[]) {
 
 test.beforeEach(async () => {
   project = `spa-e2e-${randomBytes(6).toString("hex")}`;
-  await docker("up", "-d", "--no-build", "--wait", "--wait-timeout", "90");
+  await docker(
+    "up",
+    "-d",
+    "--no-build",
+    "--wait",
+    "--wait-timeout",
+    "90",
+    "web",
+  );
   const { stdout } = await docker("port", "web", "8080");
   base = `http://${stdout.trim()}`;
 });

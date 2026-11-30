@@ -15,6 +15,7 @@ import (
 	"time"
 
 	linev1 "github.com/finelai/test-task-sportbook/contracts/generated/line/v1"
+	"github.com/finelai/test-task-sportbook/internal/observability"
 	"github.com/finelai/test-task-sportbook/services/line/internal/app"
 	"github.com/finelai/test-task-sportbook/services/line/internal/httpapi"
 	"github.com/finelai/test-task-sportbook/services/line/internal/postgres"
@@ -77,6 +78,8 @@ func offerConfig(delta, ttl string) (app.Config, error) {
 }
 
 func main() {
+	observability.SetJSONLogger()
+	metrics := observability.NewLine()
 	interval, err := generationInterval(os.Getenv("LINE_GENERATION_INTERVAL"))
 	if err != nil {
 		log.Fatal(err)
@@ -95,7 +98,7 @@ func main() {
 	if err = store.Migrate(ctx); err != nil {
 		log.Fatal(err)
 	}
-	service := app.NewWithConfig(store, config)
+	service := app.NewWithObserver(store, config, metrics)
 	for source := 0; source < 2; source++ {
 		if err := service.Generate(ctx, source, time.Now(), time.Now().UnixNano()+int64(source)); err != nil {
 			log.Fatal(err)
@@ -138,7 +141,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	grpcServer := grpc.NewServer()
+	grpcServer := grpc.NewServer(grpc.ChainUnaryInterceptor(observability.UnaryServerLogging(), metrics.UnaryServerInterceptor()))
 	linev1.RegisterLineServiceServer(grpcServer, rpc.New(service))
 	go func() {
 		if err := grpcServer.Serve(listener); err != nil {
@@ -147,7 +150,7 @@ func main() {
 		}
 	}()
 	go func() { <-ctx.Done(); grpcServer.Stop() }()
-	server := &http.Server{Addr: ":8081", Handler: httpapi.New(service, store), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Addr: ":8081", Handler: observability.HTTPLogging(metrics.HTTP(httpapi.NewWithObserver(service, store, metrics))), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
