@@ -40,10 +40,10 @@
 
 **Коммит после приёмки** — `refactor(generation): generate wallet balance query`.
 
-- [ ] Добавить `services/wallet/sqlc.yaml` по образцу Line и Bets. Добавить Wallet в `generate-sql` и его выходной каталог в проверку CI.
-- [ ] В `queries/wallet.sql` добавить `GetOrCreateBalance :one` с существующим UPSERT. В `Store.Balance` вызвать сгенерированный метод и вернуть `(available, reserved, error)`.
-- [ ] Выполнить `make generate-sql` и `go test -tags=integration -count=1 ./services/wallet/integration -run '^TestInitialBalance$'`. Тест должен подтвердить начальный баланс.
-- [ ] В Swagger свежего стенда дважды выполнить `GET /api/v1/wallet`. Ожидаются `200` и остатки `available: "0.00"`, `reserved: "0.00"` в обоих ответах.
+- [x] Добавить `services/wallet/sqlc.yaml` по образцу Line и Bets. Добавить Wallet в `generate-sql` и его выходной каталог в проверку CI.
+- [x] В `queries/wallet.sql` добавить `GetOrCreateBalance :one` с существующим UPSERT. В `Store.Balance` вызвать сгенерированный метод и вернуть `(available, reserved, error)`.
+- [x] Выполнить `make generate-sql` и `go test -tags=integration -count=1 ./services/wallet/integration -run '^TestInitialBalance$'`. Тест должен подтвердить начальный баланс.
+- [x] В Swagger свежего стенда дважды выполнить `GET /api/v1/wallet`. Ожидаются `200` и остатки `available: "0.00"`, `reserved: "0.00"` в обоих ответах.
 
 ## Этап 3. Перенести историю операций Wallet
 

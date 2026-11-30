@@ -50,6 +50,7 @@ $(SQLC):
 generate-sql: $(SQLC)
 	$(SQLC) generate -f services/line/sqlc.yaml
 	$(SQLC) generate -f services/bets/sqlc.yaml
+	$(SQLC) generate -f services/wallet/sqlc.yaml
 
 generate: generate-sql $(PROTOC_GEN_GO) $(PROTOC_GEN_GO_GRPC)
 	cd contracts/proto && ../../apps/web/node_modules/.bin/buf generate

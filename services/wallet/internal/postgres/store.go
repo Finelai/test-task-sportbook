@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/finelai/test-task-sportbook/services/wallet/internal/app"
+	"github.com/finelai/test-task-sportbook/services/wallet/internal/postgres/db"
 	"github.com/finelai/test-task-sportbook/services/wallet/migrations"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -45,9 +46,8 @@ func (s *Store) Ping(ctx context.Context) error {
 	return nil
 }
 func (s *Store) Balance(ctx context.Context, player string) (int64, int64, error) {
-	var a, r int64
-	err := s.pool.QueryRow(ctx, `INSERT INTO wallets(player_id) VALUES ($1) ON CONFLICT (player_id) DO UPDATE SET player_id=EXCLUDED.player_id RETURNING available,reserved`, player).Scan(&a, &r)
-	return a, r, err
+	balance, err := db.New(s.pool).GetOrCreateBalance(ctx, player)
+	return balance.Available, balance.Reserved, err
 }
 
 func (s *Store) Credit(ctx context.Context, player, key string, amount int64) (app.CreditResult, error) {
