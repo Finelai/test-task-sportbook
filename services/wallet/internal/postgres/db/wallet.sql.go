@@ -68,6 +68,23 @@ func (q *Queries) GetOrCreateBalance(ctx context.Context, playerID string) (GetO
 	return i, err
 }
 
+const getReserve = `-- name: GetReserve :one
+SELECT player_id, amount, result FROM wallet_reserves WHERE bet_id = $1
+`
+
+type GetReserveRow struct {
+	PlayerID string
+	Amount   int64
+	Result   string
+}
+
+func (q *Queries) GetReserve(ctx context.Context, betID string) (GetReserveRow, error) {
+	row := q.db.QueryRow(ctx, getReserve, betID)
+	var i GetReserveRow
+	err := row.Scan(&i.PlayerID, &i.Amount, &i.Result)
+	return i, err
+}
+
 const insertCredit = `-- name: InsertCredit :exec
 INSERT INTO wallet_credits (player_id, idempotency_key, amount, operation_id, available, reserved)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -105,6 +122,43 @@ type InsertCreditJournalParams struct {
 
 func (q *Queries) InsertCreditJournal(ctx context.Context, arg InsertCreditJournalParams) error {
 	_, err := q.db.Exec(ctx, insertCreditJournal, arg.PlayerID, arg.Amount)
+	return err
+}
+
+const insertReserve = `-- name: InsertReserve :exec
+INSERT INTO wallet_reserves (bet_id, player_id, amount, result, state)
+VALUES ($1, $2, $3, $4,
+        CASE WHEN $4::text = 'reserved' THEN 'reserved' ELSE NULL END)
+`
+
+type InsertReserveParams struct {
+	BetID    string
+	PlayerID string
+	Amount   int64
+	Result   string
+}
+
+func (q *Queries) InsertReserve(ctx context.Context, arg InsertReserveParams) error {
+	_, err := q.db.Exec(ctx, insertReserve,
+		arg.BetID,
+		arg.PlayerID,
+		arg.Amount,
+		arg.Result,
+	)
+	return err
+}
+
+const insertReserveJournal = `-- name: InsertReserveJournal :exec
+INSERT INTO wallet_journal (player_id, operation, amount) VALUES ($1, 'reserve', $2)
+`
+
+type InsertReserveJournalParams struct {
+	PlayerID string
+	Amount   int64
+}
+
+func (q *Queries) InsertReserveJournal(ctx context.Context, arg InsertReserveJournalParams) error {
+	_, err := q.db.Exec(ctx, insertReserveJournal, arg.PlayerID, arg.Amount)
 	return err
 }
 
@@ -161,6 +215,15 @@ func (q *Queries) ListOperations(ctx context.Context, arg ListOperationsParams) 
 	return items, nil
 }
 
+const lockBet = `-- name: LockBet :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+func (q *Queries) LockBet(ctx context.Context, betID string) error {
+	_, err := q.db.Exec(ctx, lockBet, betID)
+	return err
+}
+
 const lockWallet = `-- name: LockWallet :one
 SELECT available, reserved FROM wallets WHERE player_id = $1 FOR UPDATE
 `
@@ -175,6 +238,21 @@ func (q *Queries) LockWallet(ctx context.Context, playerID string) (LockWalletRo
 	var i LockWalletRow
 	err := row.Scan(&i.Available, &i.Reserved)
 	return i, err
+}
+
+const reserveWalletAmount = `-- name: ReserveWalletAmount :exec
+UPDATE wallets SET available = available - $1, reserved = reserved + $1
+WHERE player_id = $2
+`
+
+type ReserveWalletAmountParams struct {
+	Amount   int64
+	PlayerID string
+}
+
+func (q *Queries) ReserveWalletAmount(ctx context.Context, arg ReserveWalletAmountParams) error {
+	_, err := q.db.Exec(ctx, reserveWalletAmount, arg.Amount, arg.PlayerID)
+	return err
 }
 
 const setAvailable = `-- name: SetAvailable :exec

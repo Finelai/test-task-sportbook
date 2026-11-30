@@ -65,9 +65,9 @@
 
 **Коммит после приёмки** — `refactor(generation): generate wallet reserve queries`.
 
-- [ ] Перенести запросы `Store.Reserve` в SQL и выполнять их через `db.New(tx)`, переиспользуя совпадающие запросы этапа 4. Взять advisory lock по `bet_id` до чтения результата и блокировки кошелька. Сохранить результат отказа при недостатке средств и атомарность записи резерва, остатков и журнала.
-- [ ] Выполнить `make generate-sql` и `go test -tags=integration -count=1 ./services/wallet/integration -run '^(TestConcurrentReserve|TestConcurrentSameBetDifferentPlayers|TestReserveInvalid)$'`.
-- [ ] Пополнить свежий кошелёк на `10.00`. По README вызвать `Reserve` с `betId: "manual-bet-1"`, `playerId: "player-1"`, `amountMinor: "300"`. Повторить вызов и получить `RESERVED` оба раза. Повтор с `amountMinor: "400"` даёт `PARAMETER_CONFLICT`. В Swagger остатки равны `7.00 / 3.00`.
+- [x] Перенести запросы `Store.Reserve` в SQL и выполнять их через `db.New(tx)`, переиспользуя совпадающие запросы этапа 4. Взять advisory lock по `bet_id` до чтения результата и блокировки кошелька. Сохранить результат отказа при недостатке средств и атомарность записи резерва, остатков и журнала.
+- [x] Выполнить `make generate-sql` и `go test -tags=integration -count=1 ./services/wallet/integration -run '^(TestConcurrentReserve|TestConcurrentSameBetDifferentPlayers|TestReserveInvalid)$'`.
+- [x] Пополнить свежий кошелёк на `10.00`. По README вызвать `Reserve` с `betId: "manual-bet-1"`, `playerId: "player-1"`, `amountMinor: "300"`. Повторить вызов и получить `RESERVED` оба раза. Повтор с `amountMinor: "400"` даёт `PARAMETER_CONFLICT`. В Swagger остатки равны `7.00 / 3.00`.
 
 ## Этап 6. Перенести списание резерва Wallet
 
