@@ -2,7 +2,7 @@ GOLANGCI_LINT_VERSION := v2.15.0
 GOLANGCI_LINT := .bin/golangci-lint-$(GOLANGCI_LINT_VERSION)
 export GOTOOLCHAIN ?= go$(shell cat .go-version)
 
-.PHONY: lint lint-go lint-web generate generate-sql test test-integration test-e2e install-hooks test-hooks import-perf-report build
+.PHONY: lint lint-go lint-web generate generate-sql generate-proto generate-openapi check-generated test test-integration test-e2e install-hooks test-hooks import-perf-report build
 
 install-hooks:
 	git config --local core.hooksPath .githooks
@@ -31,6 +31,7 @@ lint-web:
 PROTOC_GEN_GO := .bin/protoc-gen-go-v1.36.12
 PROTOC_GEN_GO_GRPC := .bin/protoc-gen-go-grpc-v1.5.1
 SQLC := .bin/sqlc-v1.30.0
+BUF := .bin/buf-v1.50.0
 
 $(PROTOC_GEN_GO):
 	mkdir -p .bin
@@ -47,15 +48,29 @@ $(SQLC):
 	GOBIN="$(CURDIR)/.bin" go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0
 	mv .bin/sqlc $@
 
+$(BUF):
+	mkdir -p .bin
+	@tmp="$@.tmp"; trap 'rm -f "$$tmp"' EXIT HUP INT TERM; \
+	curl --fail --location --silent --show-error "https://github.com/bufbuild/buf/releases/download/v1.50.0/buf-$$(uname -s)-$$(uname -m)" -o "$$tmp" && \
+	chmod +x "$$tmp" && mv "$$tmp" "$@"
+
 generate-sql: $(SQLC)
 	$(SQLC) generate -f services/line/sqlc.yaml
 	$(SQLC) generate -f services/bets/sqlc.yaml
 	$(SQLC) generate -f services/wallet/sqlc.yaml
 
-generate: generate-sql $(PROTOC_GEN_GO) $(PROTOC_GEN_GO_GRPC)
-	cd contracts/proto && ../../apps/web/node_modules/.bin/buf generate
+generate-proto: $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_GO_GRPC)
+	cd contracts/proto && ../../$(BUF) generate
+
+generate-openapi:
 	npm --prefix apps/web exec -- openapi-typescript contracts/openapi/v1.yaml -o apps/web/src/shared/api/generated/openapi.ts
 	npm --prefix apps/web exec -- prettier --write apps/web/src/shared/api/generated/openapi.ts
+
+generate: generate-sql generate-proto generate-openapi
+
+check-generated: generate
+	@status="$$(git status --porcelain --untracked-files=all -- contracts/generated/ apps/web/src/shared/api/generated/ services/line/internal/postgres/db/ services/bets/internal/postgres/db/ services/wallet/internal/postgres/db/)" || exit $$?; \
+	if [ -n "$$status" ]; then printf 'Generated files are out of date:\n%s\n' "$$status"; exit 1; fi
 
 test:
 	go test ./...
