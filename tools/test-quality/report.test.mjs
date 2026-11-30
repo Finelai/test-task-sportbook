@@ -61,3 +61,19 @@ test('validates ordered unique duplication candidates and their settings', () =>
   for (const candidates of [[pair, pair], [{ ...pair, score: 1.1 }], [{ ...pair, left: pair.right, right: pair.left }], [{ ...pair, left: { ...pair.left, file: 'services/bets/internal/postgres/db/x.go' } }]]) assert.throws(() => validateReport({ ...report, duplication: candidates }));
   assert.throws(() => validateReport({ ...report, analysis: undefined }));
 });
+
+test('accepts a complete report with high CRAP, surviving mutations and duplicates', () => {
+  const report = {
+    version: 1, runId: '123-2', revision: 'a'.repeat(40), branch: 'feat/test', recordedAt: '2026-11-30T10:00:00.000Z', dirty: false,
+    coverage: summarizeCoverage(go, lcov),
+    crap: [{ component: 'line', namespace: 'line', name: 'complex', complexity: 20, coveragePct: 0, score: 420 }],
+    mutation: ['line', 'bets', 'wallet', 'web'].map(component => ({ component, killed: 3, survived: 1, uncovered: 2 })),
+    duplication: [{ language: 'go', score: 0.99, left: { file: 'services/bets/a.go', startLine: 1, endLine: 5 }, right: { file: 'services/line/b.go', startLine: 3, endLine: 8 } }],
+    analysis: {
+      crap: { tool: 'crapper', revision: 'b'.repeat(40), scope: ['services/line'], coverage: 'existing', versions: { 'tree-sitter': '0.25.2', 'tree-sitter-language-pack': '1.28.0', 'edn-format': '0.7.5' }, excludes: ['generated'], webExtensions: ['.ts'] },
+      mutation: { tool: 'mutator', revision: 'c'.repeat(40), scope: { line: ['services/line/a.go'], bets: ['services/bets/b.go'], wallet: ['services/wallet/c.go'], web: ['apps/web/src/a.ts'] }, coverage: 'existing', maxWorkers: 2, webTestCommand: 'cd apps/web && npm run test:unit -- --config vitest.mutation.config.ts' },
+      duplication: { tool: 'dryer', revision: 'd'.repeat(40), scope: ['services/line'], threshold: 0.8, minLines: 4, minNodes: 20, excludes: ['generated'] },
+    },
+  };
+  assert.doesNotThrow(() => validateReport(report));
+});

@@ -81,7 +81,7 @@ jobs:
           BUILD_ID: ci-${{ github.run_id }}-${{ github.run_attempt }}
           BUILD_METRICS_DATABASE_URL: postgres://build_metrics:build_metrics@127.0.0.1:${{ job.services.postgres.ports[5432] }}/build_metrics
           PERF_REPORT_PATH: artifacts/performance/ci-report.json
-        run: make build
+        run: sh tools/perf/build.sh
       - name: Publish performance report
         if: always()
         uses: actions/upload-artifact@v4.6.2

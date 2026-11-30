@@ -106,3 +106,5 @@ import-quality-report:
 
 build:
 	sh tools/perf/build.sh
+	sh tools/test-quality/run.sh all
+	$(MAKE) import-quality-report REPORT="$${QUALITY_REPORT_PATH:-artifacts/test-quality/report.json}"
