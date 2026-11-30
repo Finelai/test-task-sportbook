@@ -55,3 +55,15 @@ INSERT INTO wallet_journal (player_id, operation, amount) VALUES (sqlc.arg(playe
 INSERT INTO wallet_reserves (bet_id, player_id, amount, result, state)
 VALUES (sqlc.arg(bet_id), sqlc.arg(player_id), sqlc.arg(amount), sqlc.arg(result),
         CASE WHEN sqlc.arg(result)::text = 'reserved' THEN 'reserved' ELSE NULL END);
+
+-- name: LockReserve :one
+SELECT amount, state FROM wallet_reserves WHERE bet_id = sqlc.arg(bet_id) FOR UPDATE;
+
+-- name: CaptureWalletAmount :exec
+UPDATE wallets SET reserved = reserved - sqlc.arg(amount) WHERE player_id = sqlc.arg(player_id);
+
+-- name: MarkReserveCaptured :exec
+UPDATE wallet_reserves SET state = 'captured' WHERE bet_id = sqlc.arg(bet_id);
+
+-- name: InsertCaptureJournal :exec
+INSERT INTO wallet_journal (player_id, operation, amount) VALUES (sqlc.arg(player_id), 'capture', sqlc.arg(amount));

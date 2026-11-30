@@ -73,9 +73,9 @@
 
 **Коммит после приёмки** — `refactor(generation): generate wallet capture queries`.
 
-- [ ] Перенести запросы `Store.Capture` в SQL и использовать `db.New(tx)`. Сохранить порядок блокировок: advisory lock по `bet_id`, строка кошелька, строка резерва. Переход в `captured`, изменение остатков и запись журнала выполняются в одной транзакции.
-- [ ] Выполнить `make generate-sql` и `go test -tags=integration -count=1 ./services/wallet/integration -run '^(TestCaptureIdempotent|TestCaptureInvalidAndRejected|TestWalletCreditReserveCaptureFlow)$'`.
-- [ ] На свежем стенде повторить первое пополнение и резерв этапа 5. Дважды вызвать `Capture` для `manual-bet-1` и `player-1` по README. Оба ответа — `CAPTURED`. В Swagger остатки `7.00 / 0.00`, в истории одна запись `debit` на `3.00`.
+- [x] Перенести запросы `Store.Capture` в SQL и использовать `db.New(tx)`. Сохранить порядок блокировок: advisory lock по `bet_id`, строка кошелька, строка резерва. Переход в `captured`, изменение остатков и запись журнала выполняются в одной транзакции.
+- [x] Выполнить `make generate-sql` и `go test -tags=integration -count=1 ./services/wallet/integration -run '^(TestCaptureIdempotent|TestCaptureInvalidAndRejected|TestWalletCreditReserveCaptureFlow)$'`.
+- [x] На свежем стенде повторить первое пополнение и резерв этапа 5. Дважды вызвать `Capture` для `manual-bet-1` и `player-1` по README. Оба ответа — `CAPTURED`. В Swagger остатки `7.00 / 0.00`, в истории одна запись `debit` на `3.00`.
 
 ## Этап 7. Перенести освобождение резерва Wallet
 

@@ -11,6 +11,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const captureWalletAmount = `-- name: CaptureWalletAmount :exec
+UPDATE wallets SET reserved = reserved - $1 WHERE player_id = $2
+`
+
+type CaptureWalletAmountParams struct {
+	Amount   int64
+	PlayerID string
+}
+
+func (q *Queries) CaptureWalletAmount(ctx context.Context, arg CaptureWalletAmountParams) error {
+	_, err := q.db.Exec(ctx, captureWalletAmount, arg.Amount, arg.PlayerID)
+	return err
+}
+
 const ensureWallet = `-- name: EnsureWallet :exec
 INSERT INTO wallets (player_id) VALUES ($1) ON CONFLICT DO NOTHING
 `
@@ -83,6 +97,20 @@ func (q *Queries) GetReserve(ctx context.Context, betID string) (GetReserveRow, 
 	var i GetReserveRow
 	err := row.Scan(&i.PlayerID, &i.Amount, &i.Result)
 	return i, err
+}
+
+const insertCaptureJournal = `-- name: InsertCaptureJournal :exec
+INSERT INTO wallet_journal (player_id, operation, amount) VALUES ($1, 'capture', $2)
+`
+
+type InsertCaptureJournalParams struct {
+	PlayerID string
+	Amount   int64
+}
+
+func (q *Queries) InsertCaptureJournal(ctx context.Context, arg InsertCaptureJournalParams) error {
+	_, err := q.db.Exec(ctx, insertCaptureJournal, arg.PlayerID, arg.Amount)
+	return err
 }
 
 const insertCredit = `-- name: InsertCredit :exec
@@ -224,6 +252,22 @@ func (q *Queries) LockBet(ctx context.Context, betID string) error {
 	return err
 }
 
+const lockReserve = `-- name: LockReserve :one
+SELECT amount, state FROM wallet_reserves WHERE bet_id = $1 FOR UPDATE
+`
+
+type LockReserveRow struct {
+	Amount int64
+	State  pgtype.Text
+}
+
+func (q *Queries) LockReserve(ctx context.Context, betID string) (LockReserveRow, error) {
+	row := q.db.QueryRow(ctx, lockReserve, betID)
+	var i LockReserveRow
+	err := row.Scan(&i.Amount, &i.State)
+	return i, err
+}
+
 const lockWallet = `-- name: LockWallet :one
 SELECT available, reserved FROM wallets WHERE player_id = $1 FOR UPDATE
 `
@@ -238,6 +282,15 @@ func (q *Queries) LockWallet(ctx context.Context, playerID string) (LockWalletRo
 	var i LockWalletRow
 	err := row.Scan(&i.Available, &i.Reserved)
 	return i, err
+}
+
+const markReserveCaptured = `-- name: MarkReserveCaptured :exec
+UPDATE wallet_reserves SET state = 'captured' WHERE bet_id = $1
+`
+
+func (q *Queries) MarkReserveCaptured(ctx context.Context, betID string) error {
+	_, err := q.db.Exec(ctx, markReserveCaptured, betID)
+	return err
 }
 
 const reserveWalletAmount = `-- name: ReserveWalletAmount :exec

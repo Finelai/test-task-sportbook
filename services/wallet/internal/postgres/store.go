@@ -156,33 +156,35 @@ func (s *Store) Capture(ctx context.Context, bet, player string) (app.CaptureRes
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, bet); err != nil {
+	queries := db.New(tx)
+	if err = queries.LockBet(ctx, bet); err != nil {
 		return 0, err
 	}
-	var owner, result string
-	err = tx.QueryRow(ctx, `SELECT player_id,result FROM wallet_reserves WHERE bet_id=$1`, bet).Scan(&owner, &result)
+	previous, err := queries.GetReserve(ctx, bet)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, app.ErrReserveNotFound
 	}
 	if err != nil {
 		return 0, err
 	}
-	if owner != player {
+	if previous.PlayerID != player {
 		return app.CaptureParameterConflict, nil
 	}
-	if result != "reserved" {
+	if previous.Result != "reserved" {
 		return 0, app.ErrReserveNotFound
 	}
-	var reserved int64
-	if err = tx.QueryRow(ctx, `SELECT reserved FROM wallets WHERE player_id=$1 FOR UPDATE`, owner).Scan(&reserved); err != nil {
+	wallet, err := queries.LockWallet(ctx, previous.PlayerID)
+	if err != nil {
 		return 0, err
 	}
-	var amount int64
-	var state string
-	if err = tx.QueryRow(ctx, `SELECT amount,state FROM wallet_reserves WHERE bet_id=$1 FOR UPDATE`, bet).Scan(&amount, &state); err != nil {
+	reserve, err := queries.LockReserve(ctx, bet)
+	if err != nil {
 		return 0, err
 	}
-	switch state {
+	if !reserve.State.Valid {
+		return 0, errors.New("invalid reserve state")
+	}
+	switch reserve.State.String {
 	case "captured":
 		return app.Captured, nil
 	case "released":
@@ -191,16 +193,16 @@ func (s *Store) Capture(ctx context.Context, bet, player string) (app.CaptureRes
 	default:
 		return 0, errors.New("invalid reserve state")
 	}
-	if reserved < amount {
+	if wallet.Reserved < reserve.Amount {
 		return 0, errors.New("invalid reserved balance")
 	}
-	if _, err = tx.Exec(ctx, `UPDATE wallets SET reserved=reserved-$2 WHERE player_id=$1`, owner, amount); err != nil {
+	if err = queries.CaptureWalletAmount(ctx, db.CaptureWalletAmountParams{PlayerID: previous.PlayerID, Amount: reserve.Amount}); err != nil {
 		return 0, err
 	}
-	if _, err = tx.Exec(ctx, `UPDATE wallet_reserves SET state='captured' WHERE bet_id=$1`, bet); err != nil {
+	if err = queries.MarkReserveCaptured(ctx, bet); err != nil {
 		return 0, err
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO wallet_journal(player_id,operation,amount) VALUES ($1,'capture',$2)`, owner, amount); err != nil {
+	if err = queries.InsertCaptureJournal(ctx, db.InsertCaptureJournalParams{PlayerID: previous.PlayerID, Amount: reserve.Amount}); err != nil {
 		return 0, err
 	}
 	if err = tx.Commit(ctx); err != nil {
