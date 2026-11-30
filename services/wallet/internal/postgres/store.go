@@ -57,35 +57,35 @@ func (s *Store) Credit(ctx context.Context, player, key string, amount int64) (a
 		return result, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err = tx.Exec(ctx, `INSERT INTO wallets(player_id) VALUES ($1) ON CONFLICT DO NOTHING`, player); err != nil {
+	queries := db.New(tx)
+	if err = queries.EnsureWallet(ctx, player); err != nil {
 		return result, err
 	}
-	var available, reserved int64
-	if err = tx.QueryRow(ctx, `SELECT available,reserved FROM wallets WHERE player_id=$1 FOR UPDATE`, player).Scan(&available, &reserved); err != nil {
+	wallet, err := queries.LockWallet(ctx, player)
+	if err != nil {
 		return result, err
 	}
-	var previous int64
-	err = tx.QueryRow(ctx, `SELECT amount,operation_id,available,reserved FROM wallet_credits WHERE player_id=$1 AND idempotency_key=$2`, player, key).Scan(&previous, &result.OperationID, &result.Available, &result.Reserved)
+	previous, err := queries.GetCredit(ctx, db.GetCreditParams{PlayerID: player, IdempotencyKey: key})
 	if err == nil {
-		if previous != amount {
+		if previous.Amount != amount {
 			return app.CreditResult{}, app.ErrConflict
 		}
-		return result, nil
+		return app.CreditResult{OperationID: previous.OperationID, Available: previous.Available, Reserved: previous.Reserved}, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return result, err
 	}
-	if amount <= 0 || reserved > math.MaxInt64-available || amount > math.MaxInt64-available-reserved {
+	if amount <= 0 || wallet.Reserved > math.MaxInt64-wallet.Available || amount > math.MaxInt64-wallet.Available-wallet.Reserved {
 		return result, app.ErrInvalidAmount
 	}
-	result = app.CreditResult{OperationID: uuid.NewString(), Available: available + amount, Reserved: reserved}
-	if _, err = tx.Exec(ctx, `UPDATE wallets SET available=$2 WHERE player_id=$1`, player, result.Available); err != nil {
+	result = app.CreditResult{OperationID: uuid.NewString(), Available: wallet.Available + amount, Reserved: wallet.Reserved}
+	if err = queries.SetAvailable(ctx, db.SetAvailableParams{PlayerID: player, Available: result.Available}); err != nil {
 		return result, err
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO wallet_journal(player_id,operation,amount) VALUES ($1,'credit',$2)`, player, amount); err != nil {
+	if err = queries.InsertCreditJournal(ctx, db.InsertCreditJournalParams{PlayerID: player, Amount: amount}); err != nil {
 		return result, err
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO wallet_credits(player_id,idempotency_key,amount,operation_id,available,reserved) VALUES ($1,$2,$3,$4,$5,$6)`, player, key, amount, result.OperationID, result.Available, result.Reserved); err != nil {
+	if err = queries.InsertCredit(ctx, db.InsertCreditParams{PlayerID: player, IdempotencyKey: key, Amount: amount, OperationID: result.OperationID, Available: result.Available, Reserved: result.Reserved}); err != nil {
 		return result, err
 	}
 	if err = tx.Commit(ctx); err != nil {

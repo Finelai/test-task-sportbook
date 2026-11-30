@@ -11,6 +11,44 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const ensureWallet = `-- name: EnsureWallet :exec
+INSERT INTO wallets (player_id) VALUES ($1) ON CONFLICT DO NOTHING
+`
+
+func (q *Queries) EnsureWallet(ctx context.Context, playerID string) error {
+	_, err := q.db.Exec(ctx, ensureWallet, playerID)
+	return err
+}
+
+const getCredit = `-- name: GetCredit :one
+SELECT amount, operation_id, available, reserved FROM wallet_credits
+WHERE player_id = $1 AND idempotency_key = $2
+`
+
+type GetCreditParams struct {
+	PlayerID       string
+	IdempotencyKey string
+}
+
+type GetCreditRow struct {
+	Amount      int64
+	OperationID string
+	Available   int64
+	Reserved    int64
+}
+
+func (q *Queries) GetCredit(ctx context.Context, arg GetCreditParams) (GetCreditRow, error) {
+	row := q.db.QueryRow(ctx, getCredit, arg.PlayerID, arg.IdempotencyKey)
+	var i GetCreditRow
+	err := row.Scan(
+		&i.Amount,
+		&i.OperationID,
+		&i.Available,
+		&i.Reserved,
+	)
+	return i, err
+}
+
 const getOrCreateBalance = `-- name: GetOrCreateBalance :one
 INSERT INTO wallets (player_id)
 VALUES ($1)
@@ -28,6 +66,46 @@ func (q *Queries) GetOrCreateBalance(ctx context.Context, playerID string) (GetO
 	var i GetOrCreateBalanceRow
 	err := row.Scan(&i.Available, &i.Reserved)
 	return i, err
+}
+
+const insertCredit = `-- name: InsertCredit :exec
+INSERT INTO wallet_credits (player_id, idempotency_key, amount, operation_id, available, reserved)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertCreditParams struct {
+	PlayerID       string
+	IdempotencyKey string
+	Amount         int64
+	OperationID    string
+	Available      int64
+	Reserved       int64
+}
+
+func (q *Queries) InsertCredit(ctx context.Context, arg InsertCreditParams) error {
+	_, err := q.db.Exec(ctx, insertCredit,
+		arg.PlayerID,
+		arg.IdempotencyKey,
+		arg.Amount,
+		arg.OperationID,
+		arg.Available,
+		arg.Reserved,
+	)
+	return err
+}
+
+const insertCreditJournal = `-- name: InsertCreditJournal :exec
+INSERT INTO wallet_journal (player_id, operation, amount) VALUES ($1, 'credit', $2)
+`
+
+type InsertCreditJournalParams struct {
+	PlayerID string
+	Amount   int64
+}
+
+func (q *Queries) InsertCreditJournal(ctx context.Context, arg InsertCreditJournalParams) error {
+	_, err := q.db.Exec(ctx, insertCreditJournal, arg.PlayerID, arg.Amount)
+	return err
 }
 
 const listOperations = `-- name: ListOperations :many
@@ -81,4 +159,34 @@ func (q *Queries) ListOperations(ctx context.Context, arg ListOperationsParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockWallet = `-- name: LockWallet :one
+SELECT available, reserved FROM wallets WHERE player_id = $1 FOR UPDATE
+`
+
+type LockWalletRow struct {
+	Available int64
+	Reserved  int64
+}
+
+func (q *Queries) LockWallet(ctx context.Context, playerID string) (LockWalletRow, error) {
+	row := q.db.QueryRow(ctx, lockWallet, playerID)
+	var i LockWalletRow
+	err := row.Scan(&i.Available, &i.Reserved)
+	return i, err
+}
+
+const setAvailable = `-- name: SetAvailable :exec
+UPDATE wallets SET available = $1 WHERE player_id = $2
+`
+
+type SetAvailableParams struct {
+	Available int64
+	PlayerID  string
+}
+
+func (q *Queries) SetAvailable(ctx context.Context, arg SetAvailableParams) error {
+	_, err := q.db.Exec(ctx, setAvailable, arg.Available, arg.PlayerID)
+	return err
 }

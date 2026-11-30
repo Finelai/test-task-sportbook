@@ -57,9 +57,9 @@
 
 **Коммит после приёмки** — `refactor(generation): generate wallet credit queries`.
 
-- [ ] Перенести в `queries/wallet.sql` запросы `Store.Credit` и выполнять их через `db.New(tx)`. Сохранить блокировку кошелька до проверки ключа, защиту от переполнения и атомарную запись остатков, журнала и результата пополнения.
-- [ ] Выполнить `make generate-sql` и `go test -tags=integration -count=1 ./services/wallet/integration -run '^(TestCreditIdempotent|TestCreditOverflowWithReserved|TestInvalidAmount)$'`.
-- [ ] В Swagger свежего стенда дважды отправить `POST /api/v1/wallet/credits` с ключом `generation-credit-1` и `{"amount":"10.00"}`. Оба ответа должны вернуть одинаковый `operationId` и остатки `10.00 / 0.00`. Повтор с `11.00` и тем же ключом должен вернуть `409`.
+- [x] Перенести в `queries/wallet.sql` запросы `Store.Credit` и выполнять их через `db.New(tx)`. Сохранить блокировку кошелька до проверки ключа, защиту от переполнения и атомарную запись остатков, журнала и результата пополнения.
+- [x] Выполнить `make generate-sql` и `go test -tags=integration -count=1 ./services/wallet/integration -run '^(TestCreditIdempotent|TestCreditOverflowWithReserved|TestInvalidAmount)$'`.
+- [x] В Swagger свежего стенда дважды отправить `POST /api/v1/wallet/credits` с ключом `generation-credit-1` и `{"amount":"10.00"}`. Оба ответа должны вернуть одинаковый `operationId` и остатки `10.00 / 0.00`. Повтор с `11.00` и тем же ключом должен вернуть `409`.
 
 ## Этап 5. Перенести резервирование Wallet
 
