@@ -1,0 +1,21 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { importReport } from './import.mjs';
+
+const report = { version: 1, runId: 'run-1', revision: 'a'.repeat(40), branch: 'main', recordedAt: '2026-11-30T10:00:00.000Z', dirty: false, coverage: ['line', 'bets', 'wallet', 'web'].map(component => ({ component, unit: component === 'web' ? 'lines' : 'statements', covered: 1, total: 2 })) };
+
+test('imports the validated report using query parameters', async () => {
+  let query;
+  await importReport(report, { query: async (sql, values) => { query = { sql, values }; } });
+  assert.match(query.sql, /ON CONFLICT\s*\(run_id\)\s*DO UPDATE/i);
+  assert.deepEqual(query.values, ['run-1', 'a'.repeat(40), 'main', report.recordedAt, JSON.stringify(report)]);
+  assert.ok(!query.sql.includes('run-1'));
+});
+
+test('rejects invalid reports before any database write', async () => {
+  let writes = 0;
+  for (const invalid of [{ ...report, revision: 'bad' }, { ...report, coverage: [] }, { ...report, mutation: 'invalid' }, { ...report, coverage: report.coverage.map(row => ({ ...row, unexpected: 1 })) }]) {
+    await assert.rejects(importReport(invalid, { query: async () => { writes++; } }));
+  }
+  assert.equal(writes, 0);
+});
