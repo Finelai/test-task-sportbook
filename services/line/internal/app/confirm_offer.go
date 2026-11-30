@@ -79,7 +79,7 @@ func (s *Service) confirmOffer(ctx context.Context, req ConfirmRequest, clock fu
 				if diff < 0 {
 					diff = -diff
 				}
-				if diff > 100 {
+				if diff > s.config.MaxOddsDifferenceHundredths {
 					result.Reason = "ODDS_CHANGED"
 				} else {
 					result = ConfirmResult{MatchID: offer.MatchID, Outcome: offer.Outcome, OddsHundredths: offer.OddsHundredths}

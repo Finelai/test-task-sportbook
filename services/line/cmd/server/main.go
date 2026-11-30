@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -30,8 +33,55 @@ func generationInterval(value string) (time.Duration, error) {
 	return duration, nil
 }
 
+func offerConfig(delta, ttl string) (app.Config, error) {
+	config := app.DefaultConfig()
+	if ttl != "" {
+		duration, err := time.ParseDuration(ttl)
+		if err != nil || duration <= 0 {
+			return app.Config{}, fmt.Errorf("invalid LINE_OFFER_TTL: %q", ttl)
+		}
+		config.OfferTTL = duration
+	}
+	if delta != "" {
+		parts := strings.Split(delta, ".")
+		if len(parts) > 2 || parts[0] == "" || len(parts[0]) > 17 {
+			return app.Config{}, fmt.Errorf("invalid LINE_MAX_ODDS_CHANGE: %q", delta)
+		}
+		for _, part := range parts {
+			if part == "" {
+				return app.Config{}, fmt.Errorf("invalid LINE_MAX_ODDS_CHANGE: %q", delta)
+			}
+			for _, c := range part {
+				if c < '0' || c > '9' {
+					return app.Config{}, fmt.Errorf("invalid LINE_MAX_ODDS_CHANGE: %q", delta)
+				}
+			}
+		}
+		whole, err := strconv.ParseInt(parts[0], 10, 64)
+		if err != nil || whole > math.MaxInt64/100 {
+			return app.Config{}, fmt.Errorf("invalid LINE_MAX_ODDS_CHANGE: %q", delta)
+		}
+		fraction := int64(0)
+		if len(parts) == 2 {
+			if len(parts[1]) > 2 {
+				return app.Config{}, fmt.Errorf("invalid LINE_MAX_ODDS_CHANGE: %q", delta)
+			}
+			fraction, _ = strconv.ParseInt(parts[1]+strings.Repeat("0", 2-len(parts[1])), 10, 64)
+		}
+		if whole == math.MaxInt64/100 && fraction > math.MaxInt64%100 {
+			return app.Config{}, fmt.Errorf("invalid LINE_MAX_ODDS_CHANGE: %q", delta)
+		}
+		config.MaxOddsDifferenceHundredths = whole*100 + fraction
+	}
+	return config, nil
+}
+
 func main() {
 	interval, err := generationInterval(os.Getenv("LINE_GENERATION_INTERVAL"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	config, err := offerConfig(os.Getenv("LINE_MAX_ODDS_CHANGE"), os.Getenv("LINE_OFFER_TTL"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -45,7 +95,7 @@ func main() {
 	if err = store.Migrate(ctx); err != nil {
 		log.Fatal(err)
 	}
-	service := app.New(store)
+	service := app.NewWithConfig(store, config)
 	for source := 0; source < 2; source++ {
 		if err := service.Generate(ctx, source, time.Now(), time.Now().UnixNano()+int64(source)); err != nil {
 			log.Fatal(err)

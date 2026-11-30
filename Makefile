@@ -14,7 +14,7 @@ test-hooks:
 lint: lint-go lint-web
 
 lint-go: $(GOLANGCI_LINT)
-	@unformatted="$$(git ls-files -z -c -o --exclude-standard -- '*.go' | xargs -0 gofmt -l)" || exit $$?; \
+	@unformatted="$$(git ls-files -z -c -o --exclude-standard -- '*.go' | xargs -0 sh -c 'for file do [ ! -f "$$file" ] || gofmt -l "$$file" || exit; done' sh)" || exit $$?; \
 	if [ -n "$$unformatted" ]; then printf 'Run gofmt on:\n%s\n' "$$unformatted"; exit 1; fi
 	$(GOLANGCI_LINT) run
 
@@ -56,9 +56,11 @@ generate: $(PROTOC_GEN_GO) $(PROTOC_GEN_GO_GRPC) $(SQLC)
 test:
 	go test ./...
 	npm --prefix apps/web test
+	npm --prefix apps/web run test:unit
 
 test-integration:
 	go test -tags=integration -count=1 ./...
 
 test-e2e:
-	@echo 'Playwright tests will be added in task 6.'
+	docker compose build
+	npm --prefix apps/web run test:e2e

@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 var ErrConflict = errors.New("idempotency conflict")
@@ -18,10 +20,13 @@ var ErrNotFound = errors.New("bet not found")
 type Bet struct {
 	ID, Status, Reason string
 	Amount, Odds       int64
+	MatchID, Outcome   string
+	CreatedAt          time.Time
 }
 type Store interface {
 	Ping(context.Context) error
 	Get(context.Context, string) (Bet, error)
+	List(context.Context, string, int32) ([]Bet, error)
 	Submit(context.Context, string, string, int64, int64) (Bet, error)
 }
 
@@ -36,6 +41,88 @@ func New(store Store) http.Handler {
 			return
 		}
 		w.WriteHeader(200)
+	})
+	mux.HandleFunc("GET /api/v1/bets", func(w http.ResponseWriter, r *http.Request) {
+		fail := func(status int, code, message string) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message})
+		}
+		query := r.URL.Query()
+		limit := 20
+		if values, ok := query["limit"]; ok {
+			if len(values) != 1 || values[0] == "" {
+				fail(400, "invalid_request", "Invalid request")
+				return
+			}
+			for _, c := range values[0] {
+				if c < '0' || c > '9' {
+					fail(400, "invalid_request", "Invalid request")
+					return
+				}
+			}
+			n, err := strconv.Atoi(values[0])
+			if err != nil || n < 1 || n > 50 {
+				fail(400, "invalid_request", "Invalid request")
+				return
+			}
+			limit = n
+		}
+		cursor := ""
+		if values, ok := query["cursor"]; ok {
+			if len(values) != 1 {
+				fail(400, "invalid_request", "Invalid request")
+				return
+			}
+			id, err := uuid.Parse(values[0])
+			if err != nil || id.String() != values[0] {
+				fail(400, "invalid_request", "Invalid request")
+				return
+			}
+			cursor = values[0]
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		bets, err := store.List(ctx, cursor, int32(limit+1))
+		if err != nil {
+			fail(503, "unavailable", "Service is temporarily unavailable")
+			return
+		}
+		var next *string
+		if len(bets) > limit {
+			value := bets[limit-1].ID
+			next = &value
+			bets = bets[:limit]
+		}
+		type item struct {
+			BetID     string    `json:"betId"`
+			Status    string    `json:"status"`
+			Amount    string    `json:"amount"`
+			Odds      string    `json:"odds"`
+			MatchID   *string   `json:"matchId"`
+			Outcome   *string   `json:"outcome"`
+			CreatedAt time.Time `json:"createdAt"`
+			Reason    string    `json:"reason,omitempty"`
+		}
+		items := make([]item, 0, len(bets))
+		for _, bet := range bets {
+			v := item{BetID: bet.ID, Status: bet.Status, Amount: fmt.Sprintf("%d.%02d", bet.Amount/100, bet.Amount%100), Odds: fmt.Sprintf("%d.%02d", bet.Odds/100, bet.Odds%100), CreatedAt: bet.CreatedAt}
+			if bet.MatchID != "" {
+				v.MatchID = &bet.MatchID
+			}
+			if bet.Outcome != "" {
+				v.Outcome = &bet.Outcome
+			}
+			if bet.Status == "rejected" {
+				v.Reason = bet.Reason
+			}
+			items = append(items, v)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(struct {
+			Items      []item  `json:"items"`
+			NextCursor *string `json:"nextCursor"`
+		}{Items: items, NextCursor: next})
 	})
 	mux.HandleFunc("GET /api/v1/bets/{betId}", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)

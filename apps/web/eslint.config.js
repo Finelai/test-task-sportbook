@@ -49,4 +49,17 @@ export default [
     rules: { "local/fsd": "error" },
   },
   prettier,
+  {
+    files: ["src/**/*.{ts,vue,js}"],
+    rules: {
+      curly: ["error", "all"],
+      "padding-line-between-statements": [
+        "error",
+        { blankLine: "always", prev: "*", next: "return" },
+        { blankLine: "always", prev: "block-like", next: "*" },
+        { blankLine: "always", prev: "function", next: "*" },
+        { blankLine: "always", prev: "*", next: "function" },
+      ],
+    },
+  },
 ];

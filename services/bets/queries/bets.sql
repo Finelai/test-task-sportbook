@@ -9,6 +9,14 @@ RETURNING id, status, reason, offer_id, amount, odds;
 SELECT id, status, reason, amount, odds
 FROM bets WHERE id = $1 AND player_id = 'player-1';
 
+-- name: ListBets :many
+SELECT id, status, reason, amount, odds, match_id, outcome, created_at
+FROM bets WHERE player_id = 'player-1'
+AND (sqlc.arg(cursor)::text = '' OR creation_order < COALESCE(
+    (SELECT creation_order FROM bets WHERE id = sqlc.arg(cursor)::text AND player_id = 'player-1'), 0
+))
+ORDER BY creation_order DESC LIMIT sqlc.arg(page_size);
+
 -- name: ClaimBet :one
 WITH candidate AS (
     SELECT id FROM bets

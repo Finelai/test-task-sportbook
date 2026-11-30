@@ -72,7 +72,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /**
+     * Получить список ставок
+     * @description Ставки текущего игрока в обратном порядке создания. Cursor — betId последней записи предыдущей страницы. Для ставок, созданных до введения сортировки, исходный порядок неизвестен.
+     */
+    get: operations["listBets"];
     put?: never;
     /**
      * Создать ставку
@@ -120,6 +124,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/wallet/operations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Получить историю операций кошелька
+     * @description Зачисления и окончательные списания текущего игрока, новые сначала.
+     */
+    get: operations["listWalletOperations"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/wallet/credits": {
     parameters: {
       query?: never;
@@ -153,6 +177,27 @@ export interface components {
       /** @example 0.00 */
       reserved: string;
     };
+    WalletOperation: {
+      /**
+       * Format: uuid
+       * @description Идентификатор операции
+       */
+      id: string;
+      /** @enum {string} */
+      type: "credit" | "debit";
+      /** @example 10.00 */
+      amount: string;
+      /**
+       * Format: date-time
+       * @description Время операции в UTC
+       */
+      createdAt: string;
+    };
+    WalletOperations: {
+      items: components["schemas"]["WalletOperation"][];
+      /** Format: uuid */
+      nextCursor: string | null;
+    };
     WalletBalance: {
       /** @example 0.00 */
       available: string;
@@ -171,6 +216,56 @@ export interface components {
     Bet:
       | components["schemas"]["ActiveBet"]
       | components["schemas"]["RejectedBet"];
+    BetList: {
+      items: components["schemas"]["BetListItem"][];
+      /** Format: uuid */
+      nextCursor: string | null;
+    };
+    BetListItem:
+      | components["schemas"]["ActiveBetListItem"]
+      | components["schemas"]["RejectedBetListItem"];
+    ActiveBetListItem: {
+      betId: string;
+      /** @enum {string} */
+      status: "pending" | "accepted";
+      /** @example 3.00 */
+      amount: string;
+      /** @example 2.10 */
+      odds: string;
+      /**
+       * Format: date-time
+       * @description Время создания в UTC
+       */
+      createdAt: string;
+      matchId: string | null;
+      /** @enum {string|null} */
+      outcome: "HOME" | "DRAW" | "AWAY" | null;
+    };
+    RejectedBetListItem: {
+      betId: string;
+      /** @enum {string} */
+      status: "rejected";
+      /** @example 3.00 */
+      amount: string;
+      /** @example 2.10 */
+      odds: string;
+      /**
+       * Format: date-time
+       * @description Время создания в UTC
+       */
+      createdAt: string;
+      matchId: string | null;
+      /** @enum {string|null} */
+      outcome: "HOME" | "DRAW" | "AWAY" | null;
+      /** @enum {string} */
+      reason:
+        | "offer_expired"
+        | "odds_changed"
+        | "offer_unavailable"
+        | "offer_mismatch"
+        | "market_closed"
+        | "insufficient_funds";
+    };
     ActiveBet: {
       /** @example bet-1 */
       betId: string;
@@ -426,6 +521,47 @@ export interface operations {
       };
     };
   };
+  listBets: {
+    parameters: {
+      query?: {
+        limit?: number;
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Страница ставок */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BetList"];
+        };
+      };
+      /** @description Некорректные параметры */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+      /** @description Сервис временно недоступен */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
   createBet: {
     parameters: {
       query?: never;
@@ -616,6 +752,47 @@ export interface operations {
            *       "message": "Wallet is temporarily unavailable"
            *     }
            */
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  listWalletOperations: {
+    parameters: {
+      query?: {
+        limit?: number;
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Страница операций */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WalletOperations"];
+        };
+      };
+      /** @description Некорректные параметры */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+      /** @description Кошелёк временно недоступен */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
           "application/json": components["schemas"]["Error"];
         };
       };

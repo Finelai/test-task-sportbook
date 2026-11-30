@@ -12,6 +12,12 @@ type openAPIDocument struct {
 			Name     string `yaml:"name"`
 			In       string `yaml:"in"`
 			Required bool   `yaml:"required"`
+			Schema   struct {
+				Type    string `yaml:"type"`
+				Minimum *int   `yaml:"minimum"`
+				Maximum *int   `yaml:"maximum"`
+				Default *int   `yaml:"default"`
+			} `yaml:"schema"`
 		} `yaml:"parameters"`
 		RequestBody struct {
 			Required bool `yaml:"required"`
@@ -39,11 +45,12 @@ type openAPIDocument struct {
 			} `yaml:"oneOf"`
 			Required   []string `yaml:"required"`
 			Properties map[string]struct {
-				Ref    string   `yaml:"$ref"`
-				Type   string   `yaml:"type"`
-				Format string   `yaml:"format"`
-				Enum   []string `yaml:"enum"`
-				Items  struct {
+				Ref      string   `yaml:"$ref"`
+				Type     string   `yaml:"type"`
+				Nullable bool     `yaml:"nullable"`
+				Format   string   `yaml:"format"`
+				Enum     []string `yaml:"enum"`
+				Items    struct {
 					Ref  string   `yaml:"$ref"`
 					Enum []string `yaml:"enum"`
 				} `yaml:"items"`
@@ -69,9 +76,10 @@ func loadOpenAPI(t *testing.T) openAPIDocument {
 
 func TestPublishedContracts(t *testing.T) {
 	doc := loadOpenAPI(t)
-	expected := map[string]string{
-		"/api/v1/line": "get", "/api/v1/line/events": "get", "/api/v1/line/offers": "post",
-		"/api/v1/bets": "post", "/api/v1/bets/{betId}": "get", "/api/v1/wallet": "get", "/api/v1/wallet/credits": "post",
+	expected := []struct{ path, method string }{
+		{"/api/v1/line", "get"}, {"/api/v1/line/events", "get"}, {"/api/v1/line/offers", "post"},
+		{"/api/v1/bets", "post"}, {"/api/v1/bets", "get"}, {"/api/v1/bets/{betId}", "get"},
+		{"/api/v1/wallet", "get"}, {"/api/v1/wallet/operations", "get"}, {"/api/v1/wallet/credits", "post"},
 	}
 	operationCount := 0
 	for _, operations := range doc.Paths {
@@ -80,9 +88,9 @@ func TestPublishedContracts(t *testing.T) {
 	if operationCount != len(expected) {
 		t.Errorf("got %d HTTP operations, want %d", operationCount, len(expected))
 	}
-	for path, method := range expected {
-		if _, ok := doc.Paths[path][method]; !ok {
-			t.Errorf("%s %s missing", method, path)
+	for _, operation := range expected {
+		if _, ok := doc.Paths[operation.path][operation.method]; !ok {
+			t.Errorf("%s %s missing", operation.method, operation.path)
 		}
 	}
 	t.Run("line_snapshot", func(t *testing.T) { testLineSnapshot(t, doc) })

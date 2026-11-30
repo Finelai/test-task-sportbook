@@ -67,3 +67,37 @@ func testCreditWallet(t *testing.T, doc openAPIDocument) {
 		}
 	}
 }
+
+func TestWalletOperationsContract(t *testing.T) {
+	doc := loadOpenAPI(t)
+	op, ok := doc.Paths["/api/v1/wallet/operations"]["get"]
+	if !ok {
+		t.Fatal("wallet operations missing")
+	}
+	if op.Responses["200"].Content["application/json"].Schema.Ref != "#/components/schemas/WalletOperations" {
+		t.Error("incorrect history response")
+	}
+	for _, status := range []string{"400", "503"} {
+		if op.Responses[status].Content["application/json"].Schema.Ref != "#/components/schemas/Error" {
+			t.Errorf("%s error missing", status)
+		}
+	}
+	schema := doc.Components.Schemas["WalletOperation"]
+	for _, field := range []string{"id", "type", "amount", "createdAt"} {
+		found := false
+		for _, r := range schema.Required {
+			if r == field {
+				found = true
+			}
+		}
+		if !found || schema.Properties[field].Type != "string" {
+			t.Errorf("%s must be a required string", field)
+		}
+	}
+	if schema.Properties["id"].Format != "uuid" {
+		t.Error("operation id must be UUID")
+	}
+	if schema.Properties["createdAt"].Format != "date-time" {
+		t.Error("createdAt must be date-time")
+	}
+}

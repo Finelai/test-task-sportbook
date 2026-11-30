@@ -42,7 +42,7 @@ func (s *Store) Migrate(ctx context.Context) error {
 }
 func (s *Store) Ping(ctx context.Context) error {
 	var ok bool
-	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM goose_db_version WHERE version_id=2 AND is_applied)`).Scan(&ok)
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM goose_db_version WHERE version_id=4 AND is_applied)`).Scan(&ok)
 	if err != nil {
 		return err
 	}
@@ -88,4 +88,16 @@ func (s *Store) Get(ctx context.Context, id string) (httpapi.Bet, error) {
 		return httpapi.Bet{}, err
 	}
 	return httpapi.Bet{ID: row.ID, Status: row.Status, Reason: row.Reason, Amount: row.Amount, Odds: row.Odds}, nil
+}
+
+func (s *Store) List(ctx context.Context, cursor string, limit int32) ([]httpapi.Bet, error) {
+	rows, err := s.queries.ListBets(ctx, db.ListBetsParams{Cursor: cursor, PageSize: limit})
+	if err != nil {
+		return nil, err
+	}
+	bets := make([]httpapi.Bet, 0, len(rows))
+	for _, row := range rows {
+		bets = append(bets, httpapi.Bet{ID: row.ID, Status: row.Status, Reason: row.Reason, Amount: row.Amount, Odds: row.Odds, MatchID: row.MatchID, Outcome: row.Outcome, CreatedAt: row.CreatedAt.Time.UTC()})
+	}
+	return bets, nil
 }

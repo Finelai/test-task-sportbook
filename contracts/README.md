@@ -1,10 +1,8 @@
-# Contract checks
+# Contracts
 
-The `contract-check` Compose profile publishes the OpenAPI and Protobuf
-contracts and serves fixed HTTP and gRPC examples. It does not implement
-business rules, persistence, or service readiness.
+The OpenAPI contract is available in Swagger UI at `http://localhost:8080/docs/`
+when the local stand is running. The source is `openapi/v1.yaml`; the Protobuf
+contracts are in `proto/`. The stand routes requests to the real services.
 
-The future services will implement internal `/healthz` and `/readyz` endpoints.
-They will add `/metrics` with observability. Readiness requires successful
-migrations and access to the service's own database. The contract-check servers
-must not be treated as ready production services.
+Contract tests run with `go test ./contracts/...`. Use `make generate` to update
+the generated clients after changing a contract.
