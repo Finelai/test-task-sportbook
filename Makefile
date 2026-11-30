@@ -2,7 +2,7 @@ GOLANGCI_LINT_VERSION := v2.15.0
 GOLANGCI_LINT := .bin/golangci-lint-$(GOLANGCI_LINT_VERSION)
 export GOTOOLCHAIN ?= go$(shell cat .go-version)
 
-.PHONY: lint lint-go lint-web generate test test-integration test-e2e install-hooks test-hooks import-perf-report build
+.PHONY: lint lint-go lint-web generate generate-sql test test-integration test-e2e install-hooks test-hooks import-perf-report build
 
 install-hooks:
 	git config --local core.hooksPath .githooks
@@ -47,8 +47,11 @@ $(SQLC):
 	GOBIN="$(CURDIR)/.bin" go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0
 	mv .bin/sqlc $@
 
-generate: $(PROTOC_GEN_GO) $(PROTOC_GEN_GO_GRPC) $(SQLC)
+generate-sql: $(SQLC)
+	$(SQLC) generate -f services/line/sqlc.yaml
 	$(SQLC) generate -f services/bets/sqlc.yaml
+
+generate: generate-sql $(PROTOC_GEN_GO) $(PROTOC_GEN_GO_GRPC)
 	cd contracts/proto && ../../apps/web/node_modules/.bin/buf generate
 	npm --prefix apps/web exec -- openapi-typescript contracts/openapi/v1.yaml -o apps/web/src/shared/api/generated/openapi.ts
 	npm --prefix apps/web exec -- prettier --write apps/web/src/shared/api/generated/openapi.ts

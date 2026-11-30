@@ -31,10 +31,10 @@
 
 **Коммит после приёмки** — `build(generation): include line in sqlc generation`.
 
-- [ ] Добавить `generate-sql` в Makefile. Использовать один закреплённый бинарник с `-f services/line/sqlc.yaml` и `-f services/bets/sqlc.yaml`. Вызвать эту цель из `make generate`.
-- [ ] Добавить `services/line/internal/postgres/db/` в существующую проверку изменённых и новых файлов в CI.
-- [ ] Запустить `make generate-sql` и `go test ./services/line/... ./services/bets/...`. Проверить, что повторная генерация даёт тот же результат и при неизменном SQL каталоги Line и Bets совпадают с Git.
-- [ ] Передать на ручную приёмку `make generate-sql` и `git status --short -- services/line/internal/postgres/db/ services/bets/internal/postgres/db/`. На чистом checkout вывод второй команды пустой.
+- [x] Добавить `generate-sql` в Makefile. Использовать один закреплённый бинарник с `-f services/line/sqlc.yaml` и `-f services/bets/sqlc.yaml`. Вызвать эту цель из `make generate`.
+- [x] Добавить `services/line/internal/postgres/db/` в существующую проверку изменённых и новых файлов в CI.
+- [x] Запустить `make generate-sql` и `go test ./services/line/... ./services/bets/...`. Проверить, что повторная генерация даёт тот же результат и при неизменном SQL каталоги Line и Bets совпадают с Git.
+- [x] Передать на ручную приёмку `make generate-sql` и `git status --short -- services/line/internal/postgres/db/ services/bets/internal/postgres/db/`. На чистом checkout вывод второй команды пустой.
 
 ## Этап 2. Перенести чтение баланса Wallet
 
