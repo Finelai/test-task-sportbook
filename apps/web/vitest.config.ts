@@ -12,7 +12,11 @@ export default mergeConfig(
         provider: "v8",
         reporter: ["lcov", "text-summary"],
         include: ["src/**/*.{ts,vue}"],
-        exclude: ["src/**/*.test.ts", "src/**/*.d.ts", "src/shared/api/generated/**"],
+        exclude: [
+          "src/**/*.test.ts",
+          "src/**/*.d.ts",
+          "src/shared/api/generated/**",
+        ],
       },
     },
   }),
