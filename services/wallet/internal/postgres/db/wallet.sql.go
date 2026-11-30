@@ -7,6 +7,8 @@ package db
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const getOrCreateBalance = `-- name: GetOrCreateBalance :one
@@ -26,4 +28,57 @@ func (q *Queries) GetOrCreateBalance(ctx context.Context, playerID string) (GetO
 	var i GetOrCreateBalanceRow
 	err := row.Scan(&i.Available, &i.Reserved)
 	return i, err
+}
+
+const listOperations = `-- name: ListOperations :many
+SELECT journal.public_id::text, CASE journal.operation WHEN 'capture' THEN 'debit' ELSE 'credit' END AS operation_type, journal.amount, journal.created_at
+FROM wallet_journal AS journal
+WHERE journal.player_id = $1
+  AND journal.operation IN ('credit', 'capture')
+  AND ($2::text = '' OR journal.id < COALESCE((
+    SELECT id FROM wallet_journal
+    WHERE public_id = NULLIF($2::text, '')::uuid
+      AND player_id = $1
+      AND operation IN ('credit', 'capture')
+  ), 0))
+ORDER BY id DESC
+LIMIT $3
+`
+
+type ListOperationsParams struct {
+	PlayerID  string
+	Cursor    string
+	PageLimit int32
+}
+
+type ListOperationsRow struct {
+	JournalPublicID string
+	OperationType   string
+	Amount          int64
+	CreatedAt       pgtype.Timestamptz
+}
+
+func (q *Queries) ListOperations(ctx context.Context, arg ListOperationsParams) ([]ListOperationsRow, error) {
+	rows, err := q.db.Query(ctx, listOperations, arg.PlayerID, arg.Cursor, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOperationsRow
+	for rows.Next() {
+		var i ListOperationsRow
+		if err := rows.Scan(
+			&i.JournalPublicID,
+			&i.OperationType,
+			&i.Amount,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -49,9 +49,9 @@
 
 **Коммит после приёмки** — `refactor(generation): generate wallet operations query`.
 
-- [ ] Вынести запрос `Store.Operations` в `ListOperations :many`. Сохранить фильтр игрока, порядок по внутреннему ID, сопоставление типов `credit` и `debit` и UUID-курсор. Сохранить пустой список для пустого результата и представление времени в HTTP.
-- [ ] Выполнить `make generate-sql` и `go test -tags=integration -count=1 ./services/wallet/integration -run '^TestWalletOperations(BigID)?$'`. Проверяются пагинация и большие внутренние ID на тестовых данных.
-- [ ] В Swagger проверить пустую историю на свежем стенде. Создать два пополнения на `10.00` и `2.00` с ключами `generation-history-1` и `generation-history-2`. Запросить `GET /api/v1/wallet/operations?limit=1`, затем повторить запрос с полученным `nextCursor` в параметре `cursor`. Ожидаются две разные операции `credit` в порядке `2.00`, `10.00`.
+- [x] Вынести запрос `Store.Operations` в `ListOperations :many`. Сохранить фильтр игрока, порядок по внутреннему ID, сопоставление типов `credit` и `debit` и UUID-курсор. Сохранить пустой список для пустого результата и представление времени в HTTP.
+- [x] Выполнить `make generate-sql` и `go test -tags=integration -count=1 ./services/wallet/integration -run '^TestWalletOperations(BigID)?$'`. Проверяются пагинация и большие внутренние ID на тестовых данных.
+- [x] В Swagger проверить пустую историю на свежем стенде. Создать два пополнения на `10.00` и `2.00` с ключами `generation-history-1` и `generation-history-2`. Запросить `GET /api/v1/wallet/operations?limit=1`, затем повторить запрос с полученным `nextCursor` в параметре `cursor`. Ожидаются две разные операции `credit` в порядке `2.00`, `10.00`.
 
 ## Этап 4. Перенести пополнение Wallet
 
