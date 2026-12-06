@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wallet-bets
+  namespace: sportsbook
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wallet-bets
+  template:
+    metadata:
+      labels:
+        app: wallet-bets
+    spec:
+      containers:
+        - name: wallet
+          image: sportsbook-wallet:dev-1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: wallet-database
+                  key: DATABASE_URL
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8082
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8082
+            periodSeconds: 30
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8082
+            periodSeconds: 15
+            failureThreshold: 3
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: wallet-bets
+  namespace: sportsbook
+spec:
+  type: ClusterIP
+  selector:
+    app: wallet-bets
+  ports:
+    - name: http
+      port: 8082
+      targetPort: 8082
+    - name: grpc
+      port: 9093
+      targetPort: 9093
