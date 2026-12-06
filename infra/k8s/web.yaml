@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: sportsbook
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: sportsbook-web:dev-1
+          imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - name: nginx-config-volume
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+            - name: openapi-contract-volume
+              mountPath: /etc/nginx/contracts/v1.yaml
+              subPath: v1.yaml
+      volumes:
+        - name: nginx-config-volume
+          configMap:
+            name: nginx-config
+        - name: openapi-contract-volume
+          configMap:
+            name: openapi-contract
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: sportsbook
+spec:
+  type: ClusterIP
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
