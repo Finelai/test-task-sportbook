@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bets
+  namespace: sportsbook
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bets
+  template:
+    metadata:
+      labels:
+        app: bets
+    spec:
+      containers:
+        - name: bets
+          image: sportsbook-bets:dev-1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: bets-database
+                  key: DATABASE_URL
+            - name: LINE_GRPC_ADDR
+              value: "line-bets:9092"
+            - name: WALLET_GRPC_ADDR
+              value: "wallet-bets:9093"
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8083
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8083
+            periodSeconds: 30
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8083
+            periodSeconds: 15
+            failureThreshold: 3
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: bets
+  namespace: sportsbook
+spec:
+  type: ClusterIP
+  selector:
+    app: bets
+  ports:
+    - name: http
+      port: 8083
+      targetPort: 8083
