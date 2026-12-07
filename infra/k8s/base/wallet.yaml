@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: wallet
-          image: sportsbook-wallet:dev-1
+          image: sportsbook-wallet
           imagePullPolicy: IfNotPresent
           env:
             - name: DATABASE_URL

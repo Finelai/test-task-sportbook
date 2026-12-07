@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+configMapGenerator:
+  - name: postgres-init
+    namespace: sportsbook
+    files:
+      - 10-sportsbook.sh=init.sh
+      - 002-build-metrics.sql=002_build_metrics.sql
+      - 003-test-quality.sql=003_test_quality.sql

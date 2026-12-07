@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: sportsbook-web:dev-1
+          image: sportsbook-web
           imagePullPolicy: IfNotPresent
           volumeMounts:
             - name: nginx-config-volume

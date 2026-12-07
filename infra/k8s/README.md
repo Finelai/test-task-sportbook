@@ -1,6 +1,27 @@
-# Учебный Kubernetes-стенд
+# Kubernetes-стенд
 
-## Проверенные версии инструментов
+## Краткий порядок запуска
+
+Инструкция создаёт отдельный кластер `sportsbook-local` и открывает web на
+порту `18090`. Выполняйте шаги по порядку; команды и пояснения находятся в
+одноимённых разделах ниже.
+
+1. [Собрать образы приложения](#1-образы-приложения).
+2. [Создать кластер и загрузить в него образы](#2-кластер).
+3. [Настроить сертификат kubelet и установить Metrics Server](#3-сертификат-kubelet-и-metrics-server).
+4. [Создать namespace и Secret](#4-namespace-и-secret).
+5. [Проверить и применить сборку Kustomize](#5-сборка-и-запуск-приложения).
+6. [Проверить приложение, ставку и SSE](#6-ручная-проверка-приложения).
+
+Команды выполняются из корня репозитория и явно указывают контекст
+`kind-sportsbook-local`. Если имя
+нового кластера или порт заняты, выберите другие и последовательно замените их
+в командах.
+
+## Инструменты
+
+Нужны работающий Docker, kind, kubectl и доступ в интернет для образов, сборки
+приложений и загрузки закреплённых манифестов. Использовались версии:
 
 | Инструмент | Версия |
 | --- | --- |
@@ -11,79 +32,181 @@
 | Metrics Server | v0.9.1 |
 | kubelet-csr-approver | v1.2.16 |
 
-Образ узла Kubernetes закреплён с digest в `infra/k8s/kind.yaml`.
-Манифест Metrics Server закреплён по версии в
-`infra/k8s/metrics-server/kustomization.yaml`.
+Образ узла закреплён с digest в `infra/k8s/kind.yaml`, Metrics Server — в
+`infra/k8s/metrics-server/kustomization.yaml`, CSR approver — в его основе.
 
-## Создание кластера и Metrics Server
+## 1. Образы приложения
 
-Команды выполняются из корня репозитория. Они создают кластер `sportsbook`;
-создание кластера меняет текущий контекст kubectl. Для кластера с другим
-именем нужно отдельно адаптировать имя узла в overlay CSR approver.
+Соберите четыре образа из корня репозитория:
 
 ```sh
-kind create cluster --name sportsbook --config infra/k8s/kind.yaml --wait 120s
+docker build -f services/line/Dockerfile -t sportsbook-line:dev-1 .
+docker build -f services/wallet/Dockerfile -t sportsbook-wallet:dev-1 .
+docker build -f services/bets/Dockerfile -t sportsbook-bets:dev-1 .
+docker build -f apps/web/Dockerfile -t sportsbook-web:dev-1 .
 ```
 
-Overlay CSR approver рассчитан на узел `sportsbook-control-plane` и подсети
-`172.20.0.0/16,fc00:f853:ccd:e793::/64`. Перед установкой сравните их с
-текущими адресами узла и подсетями сети Docker `kind`; при отличиях скорректируйте
-`infra/k8s/csr-approver/overlays/kind/kustomization.yaml`:
+Теги соответствуют настройкам `infra/k8s/overlays/kind/kustomization.yaml`.
+
+## 2. Кластер
 
 ```sh
-kubectl --context kind-sportsbook get csr
-kubectl --context kind-sportsbook get node sportsbook-control-plane -o jsonpath='{.status.addresses}'
-docker network inspect kind --format '{{range .IPAM.Config}}{{println .Subnet}}{{end}}'
+kind create cluster --name sportsbook-local --config infra/k8s/kind.yaml --wait 120s
 ```
 
-Установите контроллер, который проверяет и автоматически одобряет подходящие
-серверные CSR kubelet, и проверьте его готовность:
+Ожидается готовый control-plane и контекст `kind-sportsbook-local`. Загрузите
+четыре локальных образа в узел нового кластера:
 
 ```sh
-kubectl --context kind-sportsbook apply -k infra/k8s/csr-approver/overlays/kind
-kubectl --context kind-sportsbook -n kube-system rollout status deployment/kubelet-csr-approver --timeout=90s
-kubectl --context kind-sportsbook get csr
+kind load docker-image \
+  sportsbook-line:dev-1 sportsbook-wallet:dev-1 \
+  sportsbook-bets:dev-1 sportsbook-web:dev-1 \
+  --name sportsbook-local
 ```
 
-Подходящий серверный запрос ожидается в состоянии `Approved,Issued`. Контроллер
-использует DNS и заданные ограничения; они не заменяют независимую проверку
-принадлежности адресов в рабочем окружении. Полная ротация серверного сертификата
-kubelet и ротация CA в этом сценарии пока не проверены.
+## 3. Сертификат kubelet и Metrics Server
 
-Установите Metrics Server и проверьте его работу:
+Установите CSR approver и Metrics Server в созданный кластер:
 
 ```sh
-kubectl --context kind-sportsbook apply -k infra/k8s/metrics-server
-kubectl --context kind-sportsbook -n kube-system rollout status deployment/metrics-server --timeout=90s
-kubectl --context kind-sportsbook top nodes
+bash infra/k8s/setup-observability.sh sportsbook-local
 ```
 
-## PostgreSQL
+Скрипт рассчитан на одноузловой kind-кластер. Он определяет имя узла и подсети
+сети `kind`, создаёт временный overlay с этими настройками, устанавливает
+контроллер и Metrics Server и ожидает готовности их Deployment. Временные файлы
+удаляются при завершении скрипта.
 
-Перед созданием PostgreSQL подготовьте локальный файл
-`infra/k8s/.env.postgres` с ключами:
+В `kind.yaml` включён `serverTLSBootstrap`: kubelet запрашивает серверный
+сертификат, а CSR approver автоматически проверяет и одобряет подходящие CSR.
+При необходимости проверьте состояние запросов и метрик:
+
+```sh
+kubectl --context kind-sportsbook-local get csr
+kubectl --context kind-sportsbook-local top nodes
+```
+
+Серверный запрос ожидается в состоянии `Approved,Issued`.
+
+## 4. Namespace и Secret
+
+Создайте namespace и Secret:
+
+```sh
+kubectl --context kind-sportsbook-local apply -f infra/k8s/base/namespace.yaml
+```
+
+Подготовьте локальный файл `infra/k8s/.env.local.postgres` с локальными
+паролями. Для примера ниже используйте:
 
 ```dotenv
-POSTGRES_PASSWORD=
-LINE_DB_PASSWORD=
-WALLET_DB_PASSWORD=
-BETS_DB_PASSWORD=
-BUILD_METRICS_DB_PASSWORD=
-GRAFANA_DB_PASSWORD=
+POSTGRES_PASSWORD=local-postgres
+LINE_DB_PASSWORD=local-line
+WALLET_DB_PASSWORD=local-wallet
+BETS_DB_PASSWORD=local-bets
+BUILD_METRICS_DB_PASSWORD=local-build-metrics
+GRAFANA_DB_PASSWORD=local-grafana
 ```
 
-Заполните значения учебными паролями. Файл `.env.postgres` игнорируется Git.
+Создайте ещё три файла с адресами подключения:
 
-Создайте ConfigMap и Secret в заранее созданном namespace `sportsbook`:
+`infra/k8s/.env.local.line`:
+
+```dotenv
+DATABASE_URL=postgres://line:local-line@postgres:5432/line?sslmode=disable
+```
+
+`infra/k8s/.env.local.wallet`:
+
+```dotenv
+DATABASE_URL=postgres://wallet:local-wallet@postgres:5432/wallet?sslmode=disable
+```
+
+`infra/k8s/.env.local.bets`:
+
+```dotenv
+DATABASE_URL=postgres://bets:local-bets@postgres:5432/bets?sslmode=disable
+```
+
+Здесь приведены примеры локальных паролей; не используйте их в рабочем окружении. При выборе других
+паролей значения в URL должны соответствовать паролям ролей в файле PostgreSQL;
+специальные символы в пароле URL нужно кодировать через percent-encoding.
+Роли создаются при инициализации пустого каталога PostgreSQL: последующее
+изменение файла Secret само по себе не меняет пароли существующих ролей.
+
+Создайте четыре Secret в новом кластере:
 
 ```sh
-kubectl --context kind-sportsbook -n sportsbook create configmap postgres-init \
-  --from-file=10-sportsbook.sh=infra/postgres/init.sh \
-  --from-file=002-build-metrics.sql=infra/postgres/002_build_metrics.sql \
-  --from-file=003-test-quality.sql=infra/postgres/003_test_quality.sql
+kubectl --context kind-sportsbook-local -n sportsbook create secret generic postgres-credentials \
+  --from-env-file=infra/k8s/.env.local.postgres
 
-kubectl --context kind-sportsbook -n sportsbook create secret generic postgres-credentials \
-  --from-env-file=infra/k8s/.env.postgres
+for service in line wallet bets; do
+  kubectl --context kind-sportsbook-local -n sportsbook create secret generic "${service}-database" \
+    --from-env-file="infra/k8s/.env.local.${service}"
+done
 ```
 
-Команды выполняются из корня репозитория.
+## 5. Сборка и запуск приложения
+
+Сначала выполните проверку сервером:
+
+```sh
+kubectl --context kind-sportsbook-local apply --dry-run=server -k infra/k8s/overlays/kind
+```
+
+Примените сборку:
+
+```sh
+kubectl --context kind-sportsbook-local apply -k infra/k8s/overlays/kind
+```
+
+Проверьте готовность:
+
+```sh
+kubectl --context kind-sportsbook-local -n sportsbook get pods,pvc
+kubectl --context kind-sportsbook-local -n sportsbook rollout status statefulset/postgres --timeout=180s
+kubectl --context kind-sportsbook-local -n sportsbook rollout status deployment/line-bets --timeout=180s
+kubectl --context kind-sportsbook-local -n sportsbook rollout status deployment/wallet-bets --timeout=180s
+kubectl --context kind-sportsbook-local -n sportsbook rollout status deployment/bets --timeout=180s
+kubectl --context kind-sportsbook-local -n sportsbook rollout status deployment/web --timeout=180s
+kubectl --context kind-sportsbook-local -n sportsbook rollout status deployment/swagger-ui --timeout=180s
+```
+
+Ожидаются шесть готовых Pod и PVC `postgres-data-postgres-0` в состоянии
+`Bound`. При первом запуске сервисы могут перезапуститься, пока PostgreSQL
+инициализирует пустой том. Если они не восстановились, изучите их логи и события.
+
+## 6. Ручная проверка приложения
+
+Оставьте эту команду работающей в отдельном терминале:
+
+```sh
+kubectl --context kind-sportsbook-local -n sportsbook port-forward --address 127.0.0.1 service/web 18090:8080
+```
+
+Откройте SPA на `http://127.0.0.1:18090/` и Swagger UI на
+`http://127.0.0.1:18090/docs/`. В Swagger используйте **Try it out → Execute**:
+
+1. В `GET /api/v1/line` получите `200` и найдите открытый матч и исход.
+2. В `GET /api/v1/wallet` запишите начальный баланс `B` и резерв.
+3. В `POST /api/v1/wallet/credits` передайте новый `Idempotency-Key` и тело
+   `{"amount":"10.00"}`. Ожидается `201`.
+4. В `POST /api/v1/line/offers` передайте `matchId` и `outcome` выбранного
+   открытого матча. Возьмите фактические `offerId` и `odds` из ответа.
+5. Сразу отправьте `POST /api/v1/bets` с новым `Idempotency-Key` и телом
+   `{"offerId":"<offerId>","odds":"<odds>","amount":"3.00"}`,
+   подставив значения из предложения. Ожидается `202` и `betId`.
+6. В `GET /api/v1/bets/{betId}` дождитесь статуса `accepted`. Если предложение
+   истекло или рынок изменился, получите новое. Если запрос уже вернул `betId`,
+   сначала проверьте его статус, прежде чем повторять ставку.
+7. При отсутствии других операций проверьте в `GET /api/v1/wallet` баланс
+   `B + 7.00` и возврат резерва к начальному значению. Проверьте ставку в SPA.
+
+В другом терминале проверьте SSE:
+
+```sh
+curl -N http://127.0.0.1:18090/api/v1/line/events
+```
+
+Ожидаются событие `snapshot` и последующие `match_updated`. Остановите `curl`
+и port-forward сочетанием Ctrl+C после проверки.
