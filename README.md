@@ -141,3 +141,9 @@ npm --prefix apps/web exec -- playwright install chromium
 ```
 
 Подробности настройки и ручных проверок: [Line](services/line/README.md), [Bets](services/bets/README.md), [Wallet](services/wallet/README.md). Правила работы с ветками и коммитами — в [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Kubernetes (kind)
+
+Для локального кластера kind настроено развёртывание через Kustomize. В кластере запускаются Line, Wallet, Bets, PostgreSQL с постоянным томом, SPA за Nginx и Swagger UI. Metrics Server предоставляет метрики CPU и памяти для `kubectl top`. Prometheus и Grafana разворачиваются отдельно для сбора и просмотра метрик приложения.
+
+[Инструкция по запуску Kubernetes-стенда](infra/k8s/README.md)

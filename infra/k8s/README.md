@@ -11,7 +11,7 @@
 3. [Настроить сертификат kubelet и установить Metrics Server](#3-сертификат-kubelet-и-metrics-server).
 4. [Создать namespace и Secret](#4-namespace-и-secret).
 5. [Проверить и применить сборку Kustomize](#5-сборка-и-запуск-приложения).
-6. [Проверить приложение, ставку и SSE](#6-ручная-проверка-приложения).
+6. [Установить Prometheus и Grafana](#6-метрики-приложения-prometheus-и-grafana).
 
 Команды выполняются из корня репозитория и явно указывают контекст
 `kind-sportsbook-local`. Если имя
@@ -176,37 +176,33 @@ kubectl --context kind-sportsbook-local -n sportsbook rollout status deployment/
 `Bound`. При первом запуске сервисы могут перезапуститься, пока PostgreSQL
 инициализирует пустой том. Если они не восстановились, изучите их логи и события.
 
-## 6. Ручная проверка приложения
-
-Оставьте эту команду работающей в отдельном терминале:
+Для доступа к приложению оставьте в отдельном терминале работающим port-forward:
 
 ```sh
 kubectl --context kind-sportsbook-local -n sportsbook port-forward --address 127.0.0.1 service/web 18090:8080
 ```
 
-Откройте SPA на `http://127.0.0.1:18090/` и Swagger UI на
-`http://127.0.0.1:18090/docs/`. В Swagger используйте **Try it out → Execute**:
+SPA доступно на `http://127.0.0.1:18090/`, Swagger UI — на
+`http://127.0.0.1:18090/docs/`.
 
-1. В `GET /api/v1/line` получите `200` и найдите открытый матч и исход.
-2. В `GET /api/v1/wallet` запишите начальный баланс `B` и резерв.
-3. В `POST /api/v1/wallet/credits` передайте новый `Idempotency-Key` и тело
-   `{"amount":"10.00"}`. Ожидается `201`.
-4. В `POST /api/v1/line/offers` передайте `matchId` и `outcome` выбранного
-   открытого матча. Возьмите фактические `offerId` и `odds` из ответа.
-5. Сразу отправьте `POST /api/v1/bets` с новым `Idempotency-Key` и телом
-   `{"offerId":"<offerId>","odds":"<odds>","amount":"3.00"}`,
-   подставив значения из предложения. Ожидается `202` и `betId`.
-6. В `GET /api/v1/bets/{betId}` дождитесь статуса `accepted`. Если предложение
-   истекло или рынок изменился, получите новое. Если запрос уже вернул `betId`,
-   сначала проверьте его статус, прежде чем повторять ставку.
-7. При отсутствии других операций проверьте в `GET /api/v1/wallet` баланс
-   `B + 7.00` и возврат резерва к начальному значению. Проверьте ставку в SPA.
+## 6. Метрики приложения: Prometheus и Grafana
 
-В другом терминале проверьте SSE:
+После запуска приложения установите отдельный набор наблюдаемости:
 
 ```sh
-curl -N http://127.0.0.1:18090/api/v1/line/events
+kubectl --context kind-sportsbook-local apply -k infra/k8s/observability
+kubectl --context kind-sportsbook-local -n sportsbook rollout status deployment/prometheus --timeout=180s
+kubectl --context kind-sportsbook-local -n sportsbook rollout status deployment/grafana --timeout=180s
 ```
 
-Ожидаются событие `snapshot` и последующие `match_updated`. Остановите `curl`
-и port-forward сочетанием Ctrl+C после проверки.
+Prometheus собирает метрики Line, Wallet и Bets каждые 15 секунд. Grafana
+автоматически получает источник Prometheus и панель **Sportsbook overview**.
+
+Оставьте в отдельном терминале работающим port-forward:
+
+```sh
+kubectl --context kind-sportsbook-local -n sportsbook port-forward --address 127.0.0.1 service/grafana 3000:3000
+```
+
+Откройте `http://127.0.0.1:3000/`. При первом запуске Grafana использует
+логин `admin` и пароль `admin` и предлагает сменить пароль.
