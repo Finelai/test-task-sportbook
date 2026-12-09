@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - https://raw.githubusercontent.com/postfinance/kubelet-csr-approver/v1.2.16/deploy/k8s/serviceaccount.yaml
+  - https://raw.githubusercontent.com/postfinance/kubelet-csr-approver/v1.2.16/deploy/k8s/clusterrole.yaml
+  - https://raw.githubusercontent.com/postfinance/kubelet-csr-approver/v1.2.16/deploy/k8s/rolebinding.yaml
+  - https://raw.githubusercontent.com/postfinance/kubelet-csr-approver/v1.2.16/deploy/k8s/deployment.yaml
+
+patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: kubelet-csr-approver
+      namespace: kube-system
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: kubelet-csr-approver
+        namespace: kube-system
+      spec:
+        replicas: 1
+        template:
+          spec:
+            containers:
+              - name: kubelet-csr-approver
+                image: ghcr.io/postfinance/kubelet-csr-approver:v1.2.16

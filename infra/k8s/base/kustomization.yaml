@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - line.yaml
+  - wallet.yaml
+  - bets.yaml
+  - web.yaml
+  - swagger-ui.yaml
+  - ../../../contracts/openapi
+  - ../../postgres
+
+configMapGenerator:
+  - name: nginx-config
+    namespace: sportsbook
+    files:
+      - default.conf=nginx.conf
+
+  - name: line-config
+    namespace: sportsbook
+    literals:
+      - LINE_MAX_ODDS_CHANGE=0.50
+      - LINE_OFFER_TTL=60s
