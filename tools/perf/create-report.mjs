@@ -5,11 +5,12 @@ import { calculateInitialSizes, lighthouseMetrics } from "./measure.mjs";
 import { saveThenImport } from "./artifact.mjs";
 import { importReport } from "./report.mjs";
 
-const [dist, runs, output] = process.argv.slice(2);
+const [dist, runs, output, durationPath] = process.argv.slice(2);
 if (
   !dist ||
   !runs ||
   !output ||
+  !durationPath ||
   !process.env.BUILD_ID ||
   !process.env.PERF_REVISION
 )
@@ -24,6 +25,7 @@ const report = {
   revision: process.env.PERF_REVISION,
   recordedAt: new Date().toISOString(),
   profile: "mobile-360x640-simulated-v1",
+  viteBuildMs: JSON.parse(await readFile(durationPath, "utf8")),
   ...lighthouseMetrics(reports),
   ...(await calculateInitialSizes(dist)),
 };

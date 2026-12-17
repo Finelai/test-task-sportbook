@@ -54,5 +54,5 @@ jobs:
         with:
           node-version-file: .node-version
       - run: npm ci --prefix tools/perf
-      - run: node --test tools/perf/report.test.mjs tools/perf/measure.test.mjs tools/perf/artifact.test.mjs tools/perf/server.test.mjs
+      - run: node --test tools/perf/report.test.mjs tools/perf/measure.test.mjs tools/perf/artifact.test.mjs tools/perf/server.test.mjs tools/perf/build-vite.test.mjs
       - run: sh tools/perf/test-integration.sh

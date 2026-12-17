@@ -78,12 +78,12 @@
       }
     },
     {
-      "id": 3,
-      "title": "Build reports",
-      "description": "История импортированных отчётов со всеми полями.",
-      "type": "table",
+      "id": 4,
+      "title": "Vite build duration",
+      "description": "Время выполнения production-сборки Vite, включая запуск процесса, без проверки типов. Каждая точка соответствует одному отчёту.",
+      "type": "timeseries",
       "gridPos": {
-        "h": 12,
+        "h": 9,
         "w": 24,
         "x": 0,
         "y": 9
@@ -100,7 +100,44 @@
           },
           "refId": "A",
           "rawQuery": true,
-          "rawSql": "SELECT recorded_at AS \"time\", build_id, revision, recorded_at_rfc3339, profile, fcp_ms, lcp_ms, initial_js_bytes, initial_css_bytes, initial_js_gzip_bytes, initial_css_gzip_bytes FROM build_metrics WHERE $__timeFilter(recorded_at) ORDER BY recorded_at DESC LIMIT 200",
+          "rawSql": "SELECT recorded_at AS \"time\", vite_build_ms / 1000.0 AS \"Vite build\" FROM build_metrics WHERE $__timeFilter(recorded_at) AND vite_build_ms IS NOT NULL ORDER BY recorded_at",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Build reports",
+      "description": "История импортированных отчётов со всеми полями.",
+      "type": "table",
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "build-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "build-metrics"
+          },
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT recorded_at AS \"time\", build_id, revision, recorded_at_rfc3339, profile, vite_build_ms, fcp_ms, lcp_ms, initial_js_bytes, initial_css_bytes, initial_js_gzip_bytes, initial_css_gzip_bytes FROM build_metrics WHERE $__timeFilter(recorded_at) ORDER BY recorded_at DESC LIMIT 200",
           "format": "table"
         }
       ],

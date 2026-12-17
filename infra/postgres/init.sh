@@ -29,3 +29,6 @@ psql -X --set=ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname build_metrics
 
 psql -X --set=ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname build_metrics \
     --file /etc/sportsbook/003-test-quality.sql
+
+psql -X --set=ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname build_metrics \
+    --file /etc/sportsbook/004-vite-build-duration.sql
