@@ -103,8 +103,6 @@ docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d build_
 Нужны Docker с Compose и свободные порты `8080` и `3000`.
 
 ```sh
-git clone https://github.com/Finelai/test-task-sportbook.git
-cd test-task-sportbook
 docker compose up -d --build --wait
 ```
 
