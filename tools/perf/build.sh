@@ -40,10 +40,11 @@ trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-npm --prefix apps/web run build -- --outDir "$PERF_DIST_DIR" --emptyOutDir
+npm --prefix apps/web run typecheck
+node tools/perf/build-vite.mjs "$PERF_DIST_DIR" "$work/vite-build-ms.json"
 docker compose -p "$project" -f "$repo/tools/perf/compose.yaml" up -d --wait --wait-timeout 60
 addr=$(docker compose -p "$project" -f "$repo/tools/perf/compose.yaml" port app 8080)
 export PERF_URL="http://$addr/" PERF_CHROME_PATH="$chrome" PERF_WORK_DIR="$work" TMPDIR="$work"
 node -e 'fetch(process.env.PERF_URL,{signal:AbortSignal.timeout(5000)}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))'
 (cd "$work" && node "$repo/tools/perf/collect.mjs")
-node tools/perf/create-report.mjs "$PERF_DIST_DIR" "$work/runs" "$report"
+node tools/perf/create-report.mjs "$PERF_DIST_DIR" "$work/runs" "$report" "$work/vite-build-ms.json"

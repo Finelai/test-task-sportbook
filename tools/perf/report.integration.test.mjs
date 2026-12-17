@@ -180,10 +180,12 @@ test("creates and imports measured reports and preserves them on DB failure", as
   const dir = await mkdtemp(join(tmpdir(), "sportsbook-measured-"));
   const dist = join(dir, "dist"),
     runs = join(dir, "runs"),
-    output = join(dir, "report.json");
+    output = join(dir, "report.json"),
+    duration = join(dir, "vite-build-ms.json");
   try {
     await mkdir(join(dist, ".vite"), { recursive: true });
     await mkdir(runs);
+    await writeFile(duration, "1234.5");
     await writeFile(join(dist, "main.js"), "console.log(1)");
     await writeFile(join(dist, "main.css"), "body{}");
     await writeFile(
@@ -206,7 +208,7 @@ test("creates and imports measured reports and preserves them on DB failure", as
     const run = (url, id) =>
       spawnSync(
         process.execPath,
-        ["tools/perf/create-report.mjs", dist, runs, output],
+        ["tools/perf/create-report.mjs", dist, runs, output, duration],
         {
           encoding: "utf8",
           env: {
@@ -227,16 +229,18 @@ test("creates and imports measured reports and preserves them on DB failure", as
     let artifact = JSON.parse(await readFile(output, "utf8"));
     assert.equal(artifact.fcpMs, 200);
     assert.equal(artifact.lcpMs, 400);
+    assert.equal(artifact.viteBuildMs, 1234.5);
     const writer = new pg.Client({ connectionString: writerURL });
     await writer.connect();
     try {
       const rows = await writer.query(
-        "SELECT build_id, fcp_ms, lcp_ms FROM build_metrics WHERE build_id=$1",
+        "SELECT build_id, fcp_ms, lcp_ms, vite_build_ms FROM build_metrics WHERE build_id=$1",
         [artifact.buildId],
       );
       assert.equal(rows.rowCount, 1);
       assert.equal(rows.rows[0].fcp_ms, artifact.fcpMs);
       assert.equal(rows.rows[0].lcp_ms, artifact.lcpMs);
+      assert.equal(rows.rows[0].vite_build_ms, artifact.viteBuildMs);
     } finally {
       await writer.end();
     }
