@@ -10,7 +10,8 @@ tmp=$(cd "$tmp" && pwd)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 packages=$(go list ./services/line/... ./services/bets/... ./services/wallet/... | awk '!/\/internal\/postgres\/db($|\/)/ && !/\/integration($|\/)/' | paste -sd, -)
 [ -n "$packages" ] || { echo 'No Go packages selected' >&2; exit 1; }
-go test -coverpkg="$packages" -coverprofile="$tmp/go.out" ./services/line/... ./services/bets/... ./services/wallet/...
+go test -coverpkg="$packages" -coverprofile="$tmp/go-original.out" ./services/line/... ./services/bets/... ./services/wallet/...
+node tools/test-quality/merge-go-coverage.mjs "$tmp/go-original.out" "$tmp/go.out"
 npm --prefix apps/web run test:unit -- --coverage --coverage.reportsDirectory="$tmp/web"
 node tools/test-quality/report.mjs "$tmp/go.out" "$tmp/web/lcov.info" "$tmp/report.json"
 rm -rf artifacts/coverage/raw

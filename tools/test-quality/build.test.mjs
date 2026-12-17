@@ -18,7 +18,7 @@ function runBuild(options = {}) {
   chmodSync(join(root, 'bin/docker'), 0o755);
   const report = options.custom ? 'artifacts/custom report.json' : 'artifacts/test-quality/report.json';
   const env = { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, EVENT_LOG: log, IMPORT_CAPTURE: join(root, 'imported'), ...(options.custom ? { QUALITY_REPORT_PATH: report } : {}), ...(options.failQuality ? { FAIL_QUALITY: '1' } : {}), ...(options.failImport ? { FAIL_IMPORT: '1' } : {}) };
-  const result = spawnSync('make', ['--no-print-directory', 'build'], { cwd: root, env, encoding: 'utf8' });
+  const result = spawnSync('make', ['--no-print-directory', options.target || 'build'], { cwd: root, env, encoding: 'utf8' });
   const events = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [];
   const captured = existsSync(env.IMPORT_CAPTURE) ? readFileSync(env.IMPORT_CAPTURE, 'utf8') : null;
   const saved = existsSync(join(root, report));
@@ -43,5 +43,25 @@ test('build keeps the report when import fails', () => {
   const { result, events, saved } = runBuild({ failImport: true });
   assert.notEqual(result.status, 0);
   assert.deepEqual(events, ['performance', 'quality', 'import']);
+  assert.equal(saved, true);
+});
+
+test('test-quality collects and imports the report at a custom path', () => {
+  const { result, events, captured } = runBuild({ target: 'test-quality', custom: true });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(events, ['quality', 'import']);
+  assert.equal(captured, 'generated report');
+});
+
+test('test-quality stops before import when collection fails', () => {
+  const { result, events } = runBuild({ target: 'test-quality', failQuality: true });
+  assert.notEqual(result.status, 0);
+  assert.deepEqual(events, ['quality']);
+});
+
+test('test-quality keeps the report when import fails', () => {
+  const { result, events, saved } = runBuild({ target: 'test-quality', failImport: true });
+  assert.notEqual(result.status, 0);
+  assert.deepEqual(events, ['quality', 'import']);
   assert.equal(saved, true);
 });
