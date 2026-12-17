@@ -22,6 +22,19 @@ test("accepts a complete report including zero sizes", () => {
   });
 });
 
+test("accepts an optional positive Vite duration", () => {
+  assert.equal(
+    validateReport({ ...valid, viteBuildMs: 123.5 }).viteBuildMs,
+    123.5,
+  );
+  for (const value of [0, -1, null, "1", Infinity, NaN]) {
+    assert.throws(
+      () => validateReport({ ...valid, viteBuildMs: value }),
+      /viteBuildMs/,
+    );
+  }
+});
+
 test("rejects missing, invalid, and extra report fields", () => {
   for (const [key, value] of [
     ["buildId", ""],

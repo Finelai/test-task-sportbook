@@ -17,6 +17,7 @@ services:
       - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/10-sportsbook.sh:ro
       - ./infra/postgres/002_build_metrics.sql:/etc/sportsbook/002-build-metrics.sql:ro
       - ./infra/postgres/003_test_quality.sql:/etc/sportsbook/003-test-quality.sql:ro
+      - ./infra/postgres/004_vite_build_duration.sql:/etc/sportsbook/004-vite-build-duration.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s

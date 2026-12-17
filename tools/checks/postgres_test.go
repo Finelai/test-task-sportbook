@@ -33,12 +33,17 @@ func TestPostgresDatabaseIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	viteBuildSQL, err := filepath.Abs("../../infra/postgres/004_vite_build_duration.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
 	container, err := testcontainers.Run(ctx, "postgres:17.7-alpine",
 		testcontainers.WithEnv(map[string]string{"POSTGRES_PASSWORD": "postgres"}),
 		testcontainers.WithFiles(
 			testcontainers.ContainerFile{HostFilePath: script, ContainerFilePath: "/docker-entrypoint-initdb.d/10-sportsbook.sh", FileMode: 0o755},
 			testcontainers.ContainerFile{HostFilePath: buildMetricsSQL, ContainerFilePath: "/etc/sportsbook/002-build-metrics.sql", FileMode: 0o644},
 			testcontainers.ContainerFile{HostFilePath: testQualitySQL, ContainerFilePath: "/etc/sportsbook/003-test-quality.sql", FileMode: 0o644},
+			testcontainers.ContainerFile{HostFilePath: viteBuildSQL, ContainerFilePath: "/etc/sportsbook/004-vite-build-duration.sql", FileMode: 0o644},
 		),
 		testcontainers.WithExposedPorts("5432/tcp"),
 		// The first ready message belongs to the temporary initialization server.

@@ -51,6 +51,7 @@ test("imports, updates, rejects invalid reports and enforces read-only Grafana",
     );
     assert.equal(rows.rowCount, 1);
     const r = rows.rows[0];
+    assert.equal(r.vite_build_ms, null);
     assert.equal(r.recorded_at_rfc3339, updated.recordedAt);
     assert.deepEqual(
       [
@@ -78,6 +79,17 @@ test("imports, updates, rejects invalid reports and enforces read-only Grafana",
         updated.initialCssGzipBytes,
       ],
     );
+    await writeFile(path, JSON.stringify({ ...updated, viteBuildMs: 1234.5 }));
+    result = run();
+    assert.equal(result.status, 0, result.stderr);
+    await writeFile(path, JSON.stringify(updated));
+    result = run();
+    assert.equal(result.status, 0, result.stderr);
+    const duration = await writer.query(
+      "SELECT vite_build_ms FROM build_metrics WHERE build_id=$1",
+      [report.buildId],
+    );
+    assert.equal(duration.rows[0].vite_build_ms, 1234.5);
     const selected = await reader.query(
       "SELECT build_id FROM build_metrics WHERE build_id=$1",
       [report.buildId],
@@ -111,6 +123,8 @@ test("imports, updates, rejects invalid reports and enforces read-only Grafana",
     assert.equal(access.rows[0].allowed, false);
     for (const [column, value] of [
       ["fcp_ms", -1],
+      ["vite_build_ms", 0],
+      ["vite_build_ms", Infinity],
       ["lcp_ms", Infinity],
       ["initial_js_bytes", -1],
       ["revision", " "],

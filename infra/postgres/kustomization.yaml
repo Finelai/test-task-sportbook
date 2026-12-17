@@ -8,3 +8,4 @@ configMapGenerator:
       - 10-sportsbook.sh=init.sh
       - 002-build-metrics.sql=002_build_metrics.sql
       - 003-test-quality.sql=003_test_quality.sql
+      - 004-vite-build-duration.sql=004_vite_build_duration.sql
