@@ -41,6 +41,7 @@ jobs:
       - run: make lint
       - run: make check-generated
       - run: make test
+      - run: node --test tools/test-quality/merge-go-coverage.test.mjs tools/test-quality/report.test.mjs tools/test-quality/build.test.mjs
       - run: make test-integration
       - run: npm --prefix apps/web run build
       - run: npm --prefix apps/web exec -- playwright install --with-deps chromium

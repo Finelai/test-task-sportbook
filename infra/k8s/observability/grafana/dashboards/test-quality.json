@@ -59,17 +59,17 @@
         "query": "false,true",
         "current": {
           "selected": true,
-          "text": "false",
-          "value": "false"
+          "text": "true",
+          "value": "true"
         },
         "options": [
           {
-            "selected": true,
+            "selected": false,
             "text": "false",
             "value": "false"
           },
           {
-            "selected": false,
+            "selected": true,
             "text": "true",
             "value": "true"
           }

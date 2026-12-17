@@ -82,6 +82,7 @@ test-coverage:
 
 test-quality:
 	sh tools/test-quality/run.sh all
+	$(MAKE) import-quality-report REPORT="$${QUALITY_REPORT_PATH:-artifacts/test-quality/report.json}"
 
 test-mutation:
 	sh tools/test-quality/run.sh mutation

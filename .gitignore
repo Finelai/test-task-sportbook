@@ -19,12 +19,8 @@ coverage/
 playwright-report/
 test-results/
 
-# Generated performance reports
-/artifacts/performance/
-
-# Generated coverage and quality reports
-/artifacts/coverage/
-/artifacts/test-quality/
+# Generated reports and artifacts
+/artifacts/
 
 # Python analysis cache
 __pycache__/
